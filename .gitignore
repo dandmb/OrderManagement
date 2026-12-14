@@ -1,0 +1,23 @@
+# Gradle / build
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+out/
+
+# OS
+.DS_Store
+
+# Environnement local
+.env
+*.local.yml
+
+# Claude Code : réglages locaux propres au poste (les agents et CLAUDE.md, eux, sont versionnés)
+.claude/settings.local.json
+
+# Sujet du test : document du cabinet, non redistribué dans le dépôt
+sujet-test-technique.pdf
