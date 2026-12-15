@@ -1,0 +1,186 @@
+{
+  "info": {
+    "name": "Carbookr - Order Management",
+    "description": "Scénarios prêts à jouer sur l'API de gestion de commandes.\n\nPrérequis : `docker compose up -d` puis l'application lancée (profil dev). Les requêtes s'appuient sur les données de départ (clients 1 STANDARD, 2 PREMIUM, 3 VIP ; produits 1 à 5, le produit 5 n'ayant que 2 unités en stock).\n\nLes montants et stocks évoluent à chaque création : relancer la base (`docker compose down -v && docker compose up -d`) pour repartir des données de départ.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "orderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "CTT-9 - Création de commande",
+      "item": [
+        {
+          "name": "201 - Création réussie (client VIP, France)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Location header points to the order', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('Location')).to.match(new RegExp('/orders/' + body.id + '$'));",
+                  "  pm.collectionVariables.set('orderId', body.id);",
+                  "});",
+                  "pm.test('Order is PENDING with a 15 min reservation', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.status).to.eql('PENDING');",
+                  "  pm.expect(new Date(body.reservationExpiresAt) - new Date(body.createdAt)).to.eql(15 * 60 * 1000);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 3,\n  \"shippingZone\": \"FRANCE\",\n  \"lines\": [\n    { \"productId\": 3, \"quantity\": 2 },\n    { \"productId\": 1, \"quantity\": 1 }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "409 - Stock insuffisant (produit 5 : 2 unités)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 INSUFFICIENT_STOCK', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('INSUFFICIENT_STOCK');",
+                  "  pm.expect(body.productId).to.eql(5);",
+                  "  pm.expect(body.requestedQuantity).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 1,\n  \"shippingZone\": \"EUROPE\",\n  \"lines\": [\n    { \"productId\": 5, \"quantity\": 3 }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "422 - Client inconnu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 UNKNOWN_CUSTOMER', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().code).to.eql('UNKNOWN_CUSTOMER');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 999,\n  \"shippingZone\": \"FRANCE\",\n  \"lines\": [\n    { \"productId\": 1, \"quantity\": 1 }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "422 - Produit inconnu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 UNKNOWN_PRODUCT', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().code).to.eql('UNKNOWN_PRODUCT');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 1,\n  \"shippingZone\": \"FRANCE\",\n  \"lines\": [\n    { \"productId\": 999, \"quantity\": 1 }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "400 - Requête invalide (quantité à 0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 VALIDATION_ERROR with field errors', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(body.errors).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 1,\n  \"shippingZone\": \"FRANCE\",\n  \"lines\": [\n    { \"productId\": 1, \"quantity\": 0 }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "400 - Zone inconnue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 VALIDATION_ERROR', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 1,\n  \"shippingZone\": \"MARS\",\n  \"lines\": [\n    { \"productId\": 1, \"quantity\": 1 }\n  ]\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -49,6 +49,11 @@ Ticket Jira `CTT-n` → branche `feature/CTT-n-<sujet>` (depuis `develop`) →
 PO (story) → **validation Dan** → Dev (TDD) → Reviewer → **arbitrage Dan** → Dev (corrections)
 → Testeur (recette) → **validation Dan** → Dan commite, pousse, ouvre la PR vers `develop`.
 
+Fin de chaque story qui touche l'API : la collection `docs/postman/order-management.postman_collection.json`
+est enrichie des nouveaux appels (cas nominal + erreurs), puis rejouée contre l'application locale.
+
 Chaque agent termine par une section `## Rapport au lead` (10 lignes max).
-L'agent principal résume chaque intervention dans la conversation et dans `docs/journal-agents.md`,
+L'agent principal résume chaque intervention dans la conversation et dans `docs/journal-agents.md`
+(partie 1), reporte chaque proposition ou discussion de pilotage avec Dan et la décision retenue
+(partie 2),
 et propose à Dan le message de commit en fin d'étape (Conventional Commits, en français).

@@ -1,0 +1,73 @@
+package com.carbookr.ordermanagement.support
+
+import org.springframework.jdbc.core.simple.JdbcClient
+import java.math.BigDecimal
+
+/**
+ * Fixtures written directly in the database (C9: tests create their own customers and products).
+ * [deleteCreated] removes them, with their orders, so that the seed data stays untouched for other tests.
+ */
+class TestData(private val jdbc: JdbcClient) {
+
+    private val customerIds = mutableListOf<Long>()
+    private val productIds = mutableListOf<Long>()
+
+    fun createCustomer(status: String): Long =
+        jdbc.sql("INSERT INTO customer (name, status) VALUES ('Test customer', :status) RETURNING id")
+            .param("status", status)
+            .query(Long::class.java)
+            .single()
+            .also { customerIds += it }
+
+    fun createProduct(unitPrice: String, unitWeightKg: String, stock: Int): Long =
+        jdbc.sql(
+            """
+            INSERT INTO product (name, unit_price, unit_weight_kg, stock_quantity)
+            VALUES ('Test product', :price, :weight, :stock) RETURNING id
+            """,
+        )
+            .param("price", BigDecimal(unitPrice))
+            .param("weight", BigDecimal(unitWeightKg))
+            .param("stock", stock)
+            .query(Long::class.java)
+            .single()
+            .also { productIds += it }
+
+    fun stockOf(productId: Long): Int =
+        jdbc.sql("SELECT stock_quantity FROM product WHERE id = :id").param("id", productId).query(Int::class.java).single()
+
+    fun updateCustomerStatus(customerId: Long, status: String) {
+        jdbc.sql("UPDATE customer SET status = :status WHERE id = :id").param("status", status).param("id", customerId).update()
+    }
+
+    fun updateProduct(productId: Long, unitPrice: String, unitWeightKg: String) {
+        jdbc.sql("UPDATE product SET unit_price = :price, unit_weight_kg = :weight WHERE id = :id")
+            .param("price", BigDecimal(unitPrice))
+            .param("weight", BigDecimal(unitWeightKg))
+            .param("id", productId)
+            .update()
+    }
+
+    fun orderCountOf(customerId: Long): Int =
+        jdbc.sql("SELECT count(*) FROM orders WHERE customer_id = :id").param("id", customerId).query(Int::class.java).single()
+
+    fun orderRow(orderId: Long): Map<String, Any?> =
+        jdbc.sql("SELECT * FROM orders WHERE id = :id").param("id", orderId).query().singleRow()
+
+    fun orderLineRows(orderId: Long): List<Map<String, Any?>> =
+        jdbc.sql("SELECT * FROM order_line WHERE order_id = :id ORDER BY product_id").param("id", orderId).query().listOfRows()
+
+    fun deleteCreated() {
+        if (customerIds.isNotEmpty()) {
+            jdbc.sql("DELETE FROM order_line WHERE order_id IN (SELECT id FROM orders WHERE customer_id IN (:ids))")
+                .param("ids", customerIds).update()
+            jdbc.sql("DELETE FROM orders WHERE customer_id IN (:ids)").param("ids", customerIds).update()
+            jdbc.sql("DELETE FROM customer WHERE id IN (:ids)").param("ids", customerIds).update()
+        }
+        if (productIds.isNotEmpty()) {
+            jdbc.sql("DELETE FROM product WHERE id IN (:ids)").param("ids", productIds).update()
+        }
+        customerIds.clear()
+        productIds.clear()
+    }
+}

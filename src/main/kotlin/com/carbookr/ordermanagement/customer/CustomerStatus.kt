@@ -1,4 +1,4 @@
-package com.carbookr.ordermanagement.order.pricing
+package com.carbookr.ordermanagement.customer
 
 enum class CustomerStatus {
     STANDARD,

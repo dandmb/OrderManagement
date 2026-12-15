@@ -1,0 +1,31 @@
+package com.carbookr.ordermanagement.order.dto
+
+import jakarta.validation.Constraint
+import jakarta.validation.ConstraintValidator
+import jakarta.validation.ConstraintValidatorContext
+import jakarta.validation.Payload
+import kotlin.reflect.KClass
+
+/** A product appears at most once in an order (A11): duplicates are refused, never merged. */
+@Target(AnnotationTarget.FIELD)
+@Retention(AnnotationRetention.RUNTIME)
+@Constraint(validatedBy = [UniqueProductIdsValidator::class])
+annotation class UniqueProductIds(
+    val message: String = "must not contain the same productId twice",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class UniqueProductIdsValidator : ConstraintValidator<UniqueProductIds, List<CreateOrderLineRequest>?> {
+
+    override fun isValid(lines: List<CreateOrderLineRequest>?, context: ConstraintValidatorContext): Boolean {
+        val duplicates = lines.orEmpty().mapNotNull { it.productId }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        if (duplicates.isEmpty()) return true
+
+        // Only digits are interpolated in the template: no expression language injection is possible.
+        context.disableDefaultConstraintViolation()
+        context.buildConstraintViolationWithTemplate("must not contain the same productId twice (duplicates: ${duplicates.joinToString()})")
+            .addConstraintViolation()
+        return false
+    }
+}

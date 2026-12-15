@@ -1,9 +1,9 @@
 package com.carbookr.ordermanagement.acceptance
 
-import com.carbookr.ordermanagement.order.pricing.CustomerStatus
-import com.carbookr.ordermanagement.order.pricing.CustomerStatus.PREMIUM
-import com.carbookr.ordermanagement.order.pricing.CustomerStatus.STANDARD
-import com.carbookr.ordermanagement.order.pricing.CustomerStatus.VIP
+import com.carbookr.ordermanagement.customer.CustomerStatus
+import com.carbookr.ordermanagement.customer.CustomerStatus.PREMIUM
+import com.carbookr.ordermanagement.customer.CustomerStatus.STANDARD
+import com.carbookr.ordermanagement.customer.CustomerStatus.VIP
 import com.carbookr.ordermanagement.order.pricing.OrderPricing
 import com.carbookr.ordermanagement.order.pricing.PriceBreakdown
 import com.carbookr.ordermanagement.order.pricing.PricingLine

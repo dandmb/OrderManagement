@@ -7,7 +7,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
- * Test clock fixed on an instant (UTC) that only moves when [advance] is called.
+ * Test clock fixed on an instant (UTC) that only moves when [advance] or [setTo] is called.
  */
 class MutableClock(initial: Instant) : Clock() {
 
@@ -16,6 +16,10 @@ class MutableClock(initial: Instant) : Clock() {
 
     fun advance(duration: Duration) {
         current = current.plus(duration)
+    }
+
+    fun setTo(instant: Instant) {
+        current = instant
     }
 
     override fun instant(): Instant = current

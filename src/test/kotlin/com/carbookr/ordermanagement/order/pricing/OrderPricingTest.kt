@@ -1,8 +1,9 @@
 package com.carbookr.ordermanagement.order.pricing
 
-import com.carbookr.ordermanagement.order.pricing.CustomerStatus.PREMIUM
-import com.carbookr.ordermanagement.order.pricing.CustomerStatus.STANDARD
-import com.carbookr.ordermanagement.order.pricing.CustomerStatus.VIP
+import com.carbookr.ordermanagement.customer.CustomerStatus
+import com.carbookr.ordermanagement.customer.CustomerStatus.PREMIUM
+import com.carbookr.ordermanagement.customer.CustomerStatus.STANDARD
+import com.carbookr.ordermanagement.customer.CustomerStatus.VIP
 import com.carbookr.ordermanagement.order.pricing.ShippingZone.EUROPE
 import com.carbookr.ordermanagement.order.pricing.ShippingZone.FRANCE
 import com.carbookr.ordermanagement.order.pricing.ShippingZone.WORLD
