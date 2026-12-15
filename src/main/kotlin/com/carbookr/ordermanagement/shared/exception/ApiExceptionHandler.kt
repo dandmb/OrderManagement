@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatusCode
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.validation.BindException
+import org.springframework.validation.FieldError as SpringFieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -37,12 +39,24 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         headers: HttpHeaders,
         status: HttpStatusCode,
         request: WebRequest,
-    ): ResponseEntity<Any> {
+    ): ResponseEntity<Any> = handleBindException(ex)
+
+    /** Inputs bound and validated by a controller itself, e.g. `GET /customers/{id}/orders` (C14). */
+    @ExceptionHandler(BindException::class)
+    fun handleBindException(ex: BindException): ResponseEntity<Any> {
         val errors = ex.bindingResult.fieldErrors
-            .map { FieldError(it.field, it.defaultMessage ?: "is invalid") }
+            .map { FieldError(it.field, fieldErrorMessage(it)) }
             .sortedWith(compareBy(FieldError::field, FieldError::message))
         return validationError(errors)
     }
+
+    /** A value that could not be converted (e.g. `?page=abc`) gets a fixed message: the default one is technical. */
+    private fun fieldErrorMessage(error: SpringFieldError): String =
+        if (error.isBindingFailure && error.contains(TypeMismatchException::class.java)) {
+            invalidValueMessage(error.unwrap(TypeMismatchException::class.java).requiredType)
+        } else {
+            error.defaultMessage ?: "is invalid"
+        }
 
     /** Constraint violated by a URL parameter, e.g. `GET /orders/0` (C13). */
     override fun handleHandlerMethodValidationException(

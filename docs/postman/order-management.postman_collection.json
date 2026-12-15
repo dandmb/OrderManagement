@@ -270,6 +270,123 @@
           }
         }
       ]
+    },
+    {
+      "name": "CTT-16 - Liste d'un client",
+      "description": "Liste paginée des commandes d'un client, de la plus récente à la plus ancienne (C14). Le client 3 (VIP) a au moins une commande après « 201 - Création réussie » (dossier CTT-9) ; sans elle, la liste est vide (200).",
+      "item": [
+        {
+          "name": "200 - Commandes du client 3 (page par défaut)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope with the requested page and size', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys('content', 'page', 'size', 'totalElements', 'totalPages');",
+                  "  pm.expect(body.page).to.eql(0);",
+                  "  pm.expect(body.size).to.eql(20);",
+                  "  pm.expect(body.totalPages).to.eql(Math.ceil(body.totalElements / body.size));",
+                  "  pm.expect(body.content.length).to.eql(Math.min(body.totalElements, 20));",
+                  "});",
+                  "pm.test('Only orders of customer 3, most recent first', () => {",
+                  "  const content = pm.response.json().content;",
+                  "  content.forEach(o => pm.expect(o.customer.id).to.eql(3));",
+                  "  const dates = content.map(o => new Date(o.createdAt).getTime());",
+                  "  pm.expect(dates).to.eql([...dates].sort((a, b) => b - a));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/customers/3/orders"
+          }
+        },
+        {
+          "name": "200 - Page et taille explicites (page 1, size 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope with the requested page and size', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys('content', 'page', 'size', 'totalElements', 'totalPages');",
+                  "  pm.expect(body.page).to.eql(1);",
+                  "  pm.expect(body.size).to.eql(1);",
+                  "  pm.expect(body.totalPages).to.eql(body.totalElements);",
+                  "  pm.expect(body.content.length).to.eql(body.totalElements > 1 ? 1 : 0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/customers/3/orders?page=1&size=1"
+          }
+        },
+        {
+          "name": "400 - Taille invalide (size=0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 VALIDATION_ERROR on field size', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(body.errors.map(e => e.field)).to.eql(['size']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/customers/3/orders?size=0"
+          }
+        },
+        {
+          "name": "404 - Client inexistant (999)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 CUSTOMER_NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('CUSTOMER_NOT_FOUND');",
+                  "  pm.expect(body.customerId).to.eql(999);",
+                  "  pm.expect(body.detail).to.include('999');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/customers/999/orders"
+          }
+        }
+      ]
     }
   ]
 }
