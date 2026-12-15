@@ -73,7 +73,7 @@ total        = max(0, apresClient − remiseVolume + port)
 
 ## Organisation
 - Agents : `po`, `dev` (TDD + tests unitaires), `reviewer` (grille validée), `testeur` (recette fonctionnelle boîte noire).
-- Une branche par étape `feature/CTT-n-<sujet>` ; CI dès le socle ; seul Dan commite et pousse.
+- Branches : `feature/CTT-n-<sujet>` créée depuis `develop`, PR vers `develop` (intégration) ; `main` = livraisons uniquement (PR `develop` → `main`, puis tag). CI sur les push vers `develop` et `main` et sur toutes les PR. Seul Dan commite et pousse.
 - Livraisons : `v1.0.0` API non sécurisée ; `v2.0.0` API sécurisée (JWT, administration des produits — à définir).
-- CD : la fusion vers la branche de prod construit et publie l'image Docker (détails à définir).
+- CD : la fusion vers `main` construit et publie l'image Docker (détails à définir).
 - Documentation : dépôt = source de vérité ; Jira (suivi) et Confluence (reprise de la doc).
