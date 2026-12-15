@@ -5,6 +5,7 @@ import com.carbookr.ordermanagement.customer.CustomerService
 import com.carbookr.ordermanagement.order.dto.OrderResponse
 import com.carbookr.ordermanagement.order.entity.Order
 import com.carbookr.ordermanagement.order.entity.OrderLine
+import com.carbookr.ordermanagement.order.exception.OrderNotFoundException
 import com.carbookr.ordermanagement.order.exception.UnknownCustomerException
 import com.carbookr.ordermanagement.order.exception.UnknownProductException
 import com.carbookr.ordermanagement.order.repository.OrderRepository
@@ -46,5 +47,12 @@ class OrderService(
         order.lines.forEach { stockService.reserve(it.productId, it.quantity) }
 
         return OrderResponse.from(orderRepository.save(order))
+    }
+
+    /** Returns the order as stored at creation: nothing is recomputed (C3, C13). */
+    @Transactional(readOnly = true)
+    fun getOrder(orderId: Long): OrderResponse {
+        val order = orderRepository.findWithLinesById(orderId) ?: throw OrderNotFoundException(orderId)
+        return OrderResponse.from(order)
     }
 }

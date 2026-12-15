@@ -181,6 +181,95 @@
           }
         }
       ]
+    },
+    {
+      "name": "CTT-15 - Consultation",
+      "description": "Prérequis : lancer d'abord « 201 - Création réussie » (dossier CTT-9), qui enregistre la variable `orderId`.",
+      "item": [
+        {
+          "name": "200 - Commande existante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns the requested order as created', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(String(body.id)).to.eql(String(pm.collectionVariables.get('orderId')));",
+                  "  pm.expect(body.status).to.eql('PENDING');",
+                  "  pm.expect(body.customer).to.have.property('status');",
+                  "  pm.expect(body.lines).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(body.amount).to.have.all.keys('subtotal', 'customerDiscount', 'volumeDiscount', 'shippingFee', 'total');",
+                  "  pm.expect(new Date(body.reservationExpiresAt) - new Date(body.createdAt)).to.eql(15 * 60 * 1000);",
+                  "});",
+                  "pm.test('Lines are sorted by ascending productId', () => {",
+                  "  const ids = pm.response.json().lines.map(l => l.productId);",
+                  "  pm.expect(ids).to.eql([...ids].sort((a, b) => a - b));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}"
+          }
+        },
+        {
+          "name": "404 - Commande inexistante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 ORDER_NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('ORDER_NOT_FOUND');",
+                  "  pm.expect(body).to.have.property('orderId');",
+                  "  pm.expect(body.detail).to.include('9223372036854775807');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/9223372036854775807"
+          }
+        },
+        {
+          "name": "400 - Identifiant non numérique",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 VALIDATION_ERROR on field id', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(body.errors.map(e => e.field)).to.eql(['id']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/abc"
+          }
+        }
+      ]
     }
   ]
 }

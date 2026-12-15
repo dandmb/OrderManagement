@@ -1,6 +1,7 @@
 package com.carbookr.ordermanagement.shared.exception
 
 import com.carbookr.ordermanagement.shared.BusinessException
+import org.springframework.beans.TypeMismatchException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
@@ -11,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
+import org.springframework.web.method.annotation.HandlerMethodValidationException
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.exc.MismatchedInputException
@@ -41,6 +43,31 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
             .sortedWith(compareBy(FieldError::field, FieldError::message))
         return validationError(errors)
     }
+
+    /** Constraint violated by a URL parameter, e.g. `GET /orders/0` (C13). */
+    override fun handleHandlerMethodValidationException(
+        ex: HandlerMethodValidationException,
+        headers: HttpHeaders,
+        status: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any> {
+        val errors = ex.parameterValidationResults
+            .flatMap { result ->
+                val field = result.methodParameter.parameterName ?: "value"
+                result.resolvableErrors.map { FieldError(field, it.defaultMessage ?: "is invalid") }
+            }
+            .sortedWith(compareBy(FieldError::field, FieldError::message))
+        return validationError(errors)
+    }
+
+    /** URL parameter that cannot be converted, e.g. `GET /orders/abc` or an id beyond BIGINT (C13). */
+    override fun handleTypeMismatch(
+        ex: TypeMismatchException,
+        headers: HttpHeaders,
+        status: HttpStatusCode,
+        request: WebRequest,
+    ): ResponseEntity<Any> =
+        validationError(listOf(FieldError(ex.propertyName ?: "value", invalidValueMessage(ex.requiredType))))
 
     /** Unexpected error: logged with its stack trace, answered without any technical detail (C12). */
     @ExceptionHandler(Exception::class)
