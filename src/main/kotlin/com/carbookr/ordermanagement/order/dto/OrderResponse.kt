@@ -1,6 +1,7 @@
 package com.carbookr.ordermanagement.order.dto
 
 import com.carbookr.ordermanagement.customer.CustomerStatus
+import com.carbookr.ordermanagement.order.entity.CancellationReason
 import com.carbookr.ordermanagement.order.entity.Order
 import com.carbookr.ordermanagement.order.entity.OrderLine
 import com.carbookr.ordermanagement.order.entity.OrderStatus
@@ -9,7 +10,11 @@ import com.carbookr.ordermanagement.order.pricing.ShippingZone
 import java.math.BigDecimal
 import java.time.Instant
 
-/** Order as returned by the API (C10). Amounts keep their scale: 2 decimals, weights 3 decimals. */
+/**
+ * Order as returned by the API (C10, extended by C15-K5). Amounts keep their scale: 2 decimals, weights 3 decimals.
+ * [reservationExpiresAt] is null once confirmed, [cancellationReason] null unless cancelled: both are always
+ * serialized, with a null value (Q13).
+ */
 data class OrderResponse(
     val id: Long,
     val customer: CustomerResponse,
@@ -18,7 +23,8 @@ data class OrderResponse(
     val lines: List<OrderLineResponse>,
     val amount: AmountResponse,
     val createdAt: Instant,
-    val reservationExpiresAt: Instant,
+    val reservationExpiresAt: Instant?,
+    val cancellationReason: CancellationReason?,
 ) {
     companion object {
         fun from(order: Order) = OrderResponse(
@@ -30,6 +36,7 @@ data class OrderResponse(
             amount = AmountResponse.from(order.amount),
             createdAt = order.createdAt,
             reservationExpiresAt = order.reservationExpiresAt,
+            cancellationReason = order.cancellationReason,
         )
     }
 }

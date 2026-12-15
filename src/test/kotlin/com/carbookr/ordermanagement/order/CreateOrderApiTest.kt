@@ -86,10 +86,13 @@ class CreateOrderApiTest {
               ],
               "amount": { "subtotal": 105.00, "customerDiscount": 5.25, "volumeDiscount": 0.00, "shippingFee": 2.00, "total": 101.75 },
               "createdAt": "2026-12-15T10:00:00Z",
-              "reservationExpiresAt": "2026-12-15T10:15:00Z"
+              "reservationExpiresAt": "2026-12-15T10:15:00Z",
+              "cancellationReason": null
             }
             """,
         )
+        // C15-K5, Q13: the nullable fields are always present, after the existing ones.
+        assertThat(result.body()).endsWith("\"reservationExpiresAt\":\"2026-12-15T10:15:00Z\",\"cancellationReason\":null}")
         // Lines are returned by ascending product id, whatever the request order.
         assertThat(JsonPath.read<List<Number>>(result.body(), "$.lines[*].productId").map { it.toLong() })
             .containsExactly(productA, productB)

@@ -102,7 +102,8 @@ class GetOrderApiTest {
               ],
               "amount": { "subtotal": 105.00, "customerDiscount": 5.25, "volumeDiscount": 0.00, "shippingFee": 2.00, "total": 101.75 },
               "createdAt": "2026-12-15T10:00:00.123456Z",
-              "reservationExpiresAt": "2026-12-15T10:15:00.123456Z"
+              "reservationExpiresAt": "2026-12-15T10:15:00.123456Z",
+              "cancellationReason": null
             }
             """,
         )

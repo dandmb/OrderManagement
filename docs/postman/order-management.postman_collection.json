@@ -30,6 +30,7 @@
                   "  const body = pm.response.json();",
                   "  pm.expect(body.status).to.eql('PENDING');",
                   "  pm.expect(new Date(body.reservationExpiresAt) - new Date(body.createdAt)).to.eql(15 * 60 * 1000);",
+                  "  pm.expect(body).to.have.property('cancellationReason', null);",
                   "});"
                 ]
               }
@@ -203,6 +204,7 @@
                   "  pm.expect(body.lines).to.be.an('array').that.is.not.empty;",
                   "  pm.expect(body.amount).to.have.all.keys('subtotal', 'customerDiscount', 'volumeDiscount', 'shippingFee', 'total');",
                   "  pm.expect(new Date(body.reservationExpiresAt) - new Date(body.createdAt)).to.eql(15 * 60 * 1000);",
+                  "  pm.expect(body).to.have.property('cancellationReason', null);",
                   "});",
                   "pm.test('Lines are sorted by ascending productId', () => {",
                   "  const ids = pm.response.json().lines.map(l => l.productId);",
@@ -384,6 +386,144 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/customers/999/orders"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CTT-10 - Confirmation",
+      "description": "Prérequis : lancer d'abord « 201 - Création réussie » (dossier CTT-9), qui enregistre la variable `orderId`, puis confirmer dans les 15 minutes. La requête 200 confirme cette commande : la relancer donne ensuite le 409 `INVALID_ORDER_STATUS`.",
+      "item": [
+        {
+          "name": "200 - Confirmation dans les 15 minutes",
+          "description": "Cas nominal. Si la confirmation arrive 15 minutes ou plus après la création, la réponse est 409 `RESERVATION_EXPIRED` (propriété `orderId`, `detail` « Order {id} can no longer be confirmed: its stock reservation expired at {reservationExpiresAt}. ») et rien n'est écrit : la commande reste `PENDING` et son stock reste réservé, ce qu'un `GET /orders/{{orderId}}` montre ensuite ; toute nouvelle confirmation renvoie le même 409. L'annulation et la libération du stock relèvent du job d'expiration (CTT-17). Ce cas n'est pas ajouté comme appel : il n'est pas rejouable sans attendre 15 minutes.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Order is CONFIRMED, without reservation deadline nor cancellation reason', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(String(body.id)).to.eql(String(pm.collectionVariables.get('orderId')));",
+                  "  pm.expect(body.status).to.eql('CONFIRMED');",
+                  "  pm.expect(body).to.have.property('reservationExpiresAt', null);",
+                  "  pm.expect(body).to.have.property('cancellationReason', null);",
+                  "  pm.expect(body).to.not.have.property('confirmedAt');",
+                  "  pm.expect(body.amount).to.have.all.keys('subtotal', 'customerDiscount', 'volumeDiscount', 'shippingFee', 'total');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}/confirm"
+          }
+        },
+        {
+          "name": "409 - Commande déjà confirmée",
+          "description": "Relance de la confirmation sur la commande confirmée par la requête précédente.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 INVALID_ORDER_STATUS', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('INVALID_ORDER_STATUS');",
+                  "  pm.expect(String(body.orderId)).to.eql(String(pm.collectionVariables.get('orderId')));",
+                  "  pm.expect(body.currentStatus).to.eql('CONFIRMED');",
+                  "  pm.expect(body.detail).to.eql('Order ' + pm.collectionVariables.get('orderId') + ' is CONFIRMED: only a PENDING order can be confirmed.');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}/confirm"
+          }
+        },
+        {
+          "name": "404 - Commande inexistante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 ORDER_NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('ORDER_NOT_FOUND');",
+                  "  pm.expect(body).to.have.property('orderId');",
+                  "  pm.expect(body.detail).to.include('9223372036854775807');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/orders/9223372036854775807/confirm"
+          }
+        },
+        {
+          "name": "400 - Identifiant non numérique",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 VALIDATION_ERROR', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(body.errors.map(e => e.field)).to.eql(['id']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/orders/abc/confirm"
+          }
+        },
+        {
+          "name": "405 - Méthode non supportée (GET)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('405 METHOD_NOT_ALLOWED', () => {",
+                  "  pm.response.to.have.status(405);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('METHOD_NOT_ALLOWED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}/confirm"
           }
         }
       ]

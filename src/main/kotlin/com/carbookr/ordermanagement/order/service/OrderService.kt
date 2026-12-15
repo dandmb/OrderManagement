@@ -80,4 +80,15 @@ class OrderService(
         }
         return OrderPageResponse.of(content, page, size, totalElements)
     }
+
+    /**
+     * Confirms a PENDING order within its 15 minutes (C15, C15b). A refusal is thrown by [Order.confirm] before any
+     * change, so nothing is written; a concurrent modification fails the versioned update at commit (K7).
+     */
+    @Transactional
+    fun confirmOrder(orderId: Long): OrderResponse {
+        val order = orderRepository.findWithLinesById(orderId) ?: throw OrderNotFoundException(orderId)
+        order.confirm(Instant.now(clock))
+        return OrderResponse.from(order)
+    }
 }
