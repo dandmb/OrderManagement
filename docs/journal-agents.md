@@ -1,7 +1,10 @@
-# Journal des interventions IA
+# Journal IA : interventions des agents et décisions du lead
 
-Une entrée par intervention d'agent : ce qu'il a reçu, ce qu'il a produit, et la décision du lead.
-Sert de base à la section « ce que j'ai corrigé par rapport à l'IA » du README.
+Deux parties, qui servent de base à la section « ce que j'ai corrigé ou retravaillé par rapport à l'IA » du README :
+1. **Interventions des agents** : ce que chaque agent a reçu, produit, et la décision de Dan.
+2. **Propositions et décisions de Dan** : toutes les discussions de pilotage (proposition de l'IA, position de Dan, décision retenue).
+
+## 1. Interventions des agents
 
 | Date | Étape | Agent | Entrée | Sortie | Décision de Dan / corrections |
 |---|---|---|---|---|---|
@@ -18,3 +21,38 @@ Sert de base à la section « ce que j'ai corrigé par rapport à l'IA » du REA
 | 2026-12-15 | CTT-8 Pricing | dev | Corrections arbitrées | 7 corrections ; bornes indépendantes avec tolérance d'un demi-centime (arrondi HALF_UP, ex. 5,005 → 5,01), prouvées en cassant volontairement deux règles ; 192 tests | Build revérifié par le lead. |
 | 2026-12-15 | CTT-8 Pricing | testeur | Story seule (signatures publiques, sans lire l'implémentation) | Recette 30/30 OK, 0 anomalie ; mais CA30 à 792 combinaisons | Le lead signale le même excès que côté dev ; Dan fait réduire CA30 à 99 cas, sans contrôle de déterminisme. 330 tests au total. |
 | 2026-12-15 | Process | principal | Question de Dan : pourquoi pas de branche d'intégration ? | Le lead reconnaît une simplification (flux `main` + features) ; propose `develop` (évite la confusion avec le profil Spring `dev`) | Dan impose une branche d'intégration et valide `develop` : features → `develop`, livraisons `develop` → `main` + tag ; CI étendue à `develop`. |
+
+| 2026-12-15 | CTT-9 Création | po | Cadrage C1 à C9 | 23 critères, 12 questions ouvertes ; corrige une mention erronée de CTT-8 sur les délais | Calculs et logique de concurrence vérifiés par le lead ; Dan tranche Q1-Q12 (C10, C11). |
+| 2026-12-15 | CTT-9 Création | dev | Story validée | Modules `customer` (avec `CustomerStatus` déplacé), `catalog` (`StockService`, réservation atomique ordonnée), `order`, gestionnaire `ProblemDetail`, V3 ; 390 tests ; preuve par mutation de l'ordre de réservation (interblocage 4 fois sur 5 sans tri) | Build revérifié par le lead. 7 choix soumis, tous acceptés. |
+| 2026-12-15 | CTT-9 Création | reviewer | Code CTT-9 + 7 questions du dev | 0 bloquant, 1 important (`lines: [null]` → 500 probable), 9 mineurs (transaction `MANDATORY`, cycle dto/service, unicité des lignes, erreurs sans `code`, `Location` derrière un proxy, coercition de chaînes…) | Dan valide 8 corrections ; 2 points gardés avec commentaire (test d'interblocage probabiliste, échéance nullable traitée en CTT-10). Décision C12. |
+
+| 2026-12-15 | CTT-9 Création | dev | Corrections arbitrées (C12) | 9 corrections faites. Le point « important » du reviewer (`lines: [null]` → 500) s'avère un **faux positif** : le test écrit d'abord passe déjà (400), aucun code mort ajouté ; 400 tests | Build revérifié par le lead. Choix soumis : codes des erreurs du framework (`VALIDATION_ERROR` pour un 400, nom du statut HTTP sinon, `INTERNAL_ERROR` pour un 500). |
+| 2026-12-15 | CTT-9 Création | testeur | Story + décisions, API HTTP uniquement | Recette 23/23 OK, 0 anomalie ; concurrence réelle (CA10 à CA12 répétés) ; 31 tests de recette, volume maîtrisé | 431 tests au total, revérifiés par le lead. |
+
+## 2. Propositions et décisions de Dan
+
+| Date | Sujet | Proposition de l'IA | Position de Dan | Décision retenue |
+|---|---|---|---|---|
+| 2026-12-14 | Règles cachées du PDF | — | Dan repère deux règles présentes dans la couche texte du PDF mais invisibles à l'écran (20 % au-delà de 150 €, 30 min pour les VIP) | Seules les règles visibles sont implémentées ; les règles cachées sont signalées dans le README. Le PDF n'est jamais une source pour les agents (`docs/sujet-regles-visibles.md`). |
+| 2026-12-14 | Organisation | — | Dan veut piloter une équipe d'agents (PO, dev, reviewer, QA) et valider chaque étape | Agents dans `.claude/agents/`, validation de Dan à chaque étape clé. |
+| 2026-12-14 | Ambiguïtés du sujet | 13 choix argumentés (A1 à A13) | Dan tranche A3 (seuil 150 € strict, sur le brut), A4 (kilo entamé), A6 (statut CANCELLED) | `docs/decisions.md`. |
+| 2026-12-14 | Base de données | H2 + Flyway (lancement sans Docker) | PostgreSQL via Docker Compose, avec pgAdmin et Flyway | PostgreSQL 17 + pgAdmin + Flyway ; tests sur Testcontainers. |
+| 2026-12-14 | Reviewers | Deux reviewers à angles distincts (métier / technique) | Un seul reviewer suffit, avec une grille de bonnes pratiques définie ensemble | Un reviewer, grille en 12 points validée par Dan (SOLID, KISS/YAGNI, architecture, JPA, concurrence, tests…). |
+| 2026-12-14 | Tests | QA qui écrit les tests JUnit | Le dev écrit ses tests unitaires en TDD ; le QA devient testeur fonctionnel | Dev en TDD (trace rouge → vert exigée) ; testeur en boîte noire à partir des critères du PO. |
+| 2026-12-14 | Jira / Confluence | Jira oui ; Confluence avec réserve (doublon de documentation) | Les deux | Jira projet `CTT` ; Confluence à réactiver par Dan ; le dépôt reste la source de vérité. |
+| 2026-12-14 | CI/CD | CI réelle ; CD en squelette (pas d'infrastructure) | Une fusion vers la prod doit produire une image | CI dès le socle ; image Docker publiée à la fusion vers `main` (CTT-13, détails à définir). |
+| 2026-12-14 | Documentation | — | Diagrammes de la base exigés | Diagrammes Mermaid (base et états) prévus dans CTT-12. |
+| 2026-12-14 | Index, N+1, concurrence | — | Dan exige index, absence de N+1 et gestion de la concurrence | Index alignés sur les requêtes, `open-in-view=false`, test N+1, décrément atomique, `@Version`, `SKIP LOCKED` (A13, C6, C8). |
+| 2026-12-14 | Sécurité JWT | Valider un JWT est simple ; le coût est l'émission des jetons ; à faire après le cœur | JWT important pour qu'un admin gère les produits et voie tout | v1.0.0 sans sécurité, v2.0.0 sécurisée ; modalités à définir le moment venu. |
+| 2026-12-14 | Actuator / OpenAPI | — | Dan propose Actuator et OpenAPI | Adoptés (health, info ; Swagger désactivé en prod). |
+| 2026-12-14 | Tokens | Rapports courts, agents ciblés | Dan demande d'optimiser les tokens | PO, reviewer et testeur sur Sonnet ; rapports de 10 lignes ; agents nourris de la story et du diff. |
+| 2026-12-14 | Commits | — | Seul Dan commite et pousse | L'IA fournit le message de commit en fin d'étape. |
+| 2026-12-15 | Dépôt | Exclure le PDF du sujet du dépôt (document du cabinet) | Accepté | `sujet-test-technique.pdf` dans `.gitignore`. |
+| 2026-12-15 | Dépendances Boot 4.2 | Vérifier la compatibilité avant d'ajouter Modulith et springdoc | — | Le dev a vérifié sur Maven Central : Modulith 2.2.0 et springdoc 3.3.0 (plus récents que ceux d'Initializr). |
+| 2026-12-15 | Découpage des stories | CTT-9 scindée en deux (création / consultation + liste) | Une fonctionnalité par branche pour faciliter la relecture | Six stories, une branche et une PR chacune : création (CTT-9), consultation (CTT-15), liste (CTT-16), confirmation (CTT-10), expiration (CTT-17), annulation (CTT-11). |
+| 2026-12-15 | Cadrage de la création | C1 à C9 (contrat d'API, montants et statut client figés à la création, réservation ordonnée par produit…) ; l'IA relève une incohérence (client inconnu dans le corps : 404 → 422) | Validé | Décisions C1 à C9 dans `docs/decisions.md`, nouveau code `UNKNOWN_CUSTOMER`. |
+| 2026-12-15 | Traçabilité | — | Toutes les propositions et discussions pertinentes doivent être reportées | Cette section, tenue à jour par l'agent principal à chaque décision (règle inscrite dans `CLAUDE.md`). |
+| 2026-12-15 | Story CTT-9 | Le PO rédige 23 critères et 12 questions ouvertes ; l'IA vérifie les calculs et la logique de concurrence, puis recommande une réponse par question (dont `shippingFee` au lieu de `shippingCost` pour rester cohérent avec CTT-8) | Validé | Décisions C10 (contrat JSON) et C11 (erreurs) ; C9 étendue aux clients. |
+| 2026-12-15 | Revue CTT-9 | Recommandations sur 10 remarques et 7 choix du dev (dont refuser `"2"` pour un entier, par cohérence avec le refus de `1.5`) | Validé | Décision C12 ; unicité `(order_id, product_id)` à la place de l'index simple. |
+| 2026-12-15 | Codes d'erreur du framework | Valider les codes du dev (`VALIDATION_ERROR` pour un 400, nom du statut HTTP sinon, `INTERNAL_ERROR`), mais les rendre explicites : dérivés automatiquement, ils faisaient partie du contrat sans être écrits | Validé | Liste fermée ajoutée au tableau des codes d'erreur de `decisions.md` (`NOT_FOUND` distinct de `ORDER_NOT_FOUND`). |
+| 2026-12-15 | Test manuel et Postman | IntelliJ : projet Gradle non importé (pas de `gradle.xml`), d'où l'absence du bouton de lancement ; proposition d'une collection Postman versionnée | Dan veut tester avec Postman et valide la collection dans CTT-9 | `docs/postman/order-management.postman_collection.json` (6 scénarios avec assertions, rejoués contre l'application locale : 6/6) ; enrichissement à chaque story qui touche l'API (règle dans `CLAUDE.md`). |

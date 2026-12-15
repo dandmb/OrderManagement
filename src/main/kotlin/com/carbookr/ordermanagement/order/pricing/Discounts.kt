@@ -1,5 +1,6 @@
 package com.carbookr.ordermanagement.order.pricing
 
+import com.carbookr.ordermanagement.customer.CustomerStatus
 import java.math.BigDecimal
 
 /** Discounts apply to products only, never to the shipping fee (A2). Amounts are positive, to be subtracted. */

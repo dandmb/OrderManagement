@@ -21,6 +21,18 @@ Toute évolution de ce fichier passe par la validation de Dan.
 | A11 | Validation | Au moins une ligne, quantité ≥ 1, produit en double dans une commande → 400. Stock insuffisant sur une ligne → toute la commande est refusée. |
 | A12 | Liste d'un client | Triée par date de création décroissante, sans pagination. Client inconnu → 404. |
 | A13 | Concurrence | Décrément atomique conditionnel du stock ; `@Version` sur la commande (conflit → 409) ; job d'expiration en `FOR UPDATE SKIP LOCKED`. |
+| C1 | Requête de création | `{ customerId, shippingZone, lines: [{ productId, quantity }] }` ; prix et poids lus dans le catalogue (A8). |
+| C2 | Réponse d'une commande | id, client (id + statut), statut, zone, lignes (produit, quantité, prix unitaire, poids unitaire, montant), détail du montant (sous-total, remise client, remise volume, port, total), `createdAt`, `reservationExpiresAt`. |
+| C3 | Montants | Calculés et **enregistrés à la création** ; jamais recalculés à la lecture. |
+| C4 | Statut client | **Copié dans la commande** à la création. |
+| C5 | Client inconnu | Dans le corps de la requête → 422 `UNKNOWN_CUSTOMER` ; dans l'URL (`GET /customers/{id}/orders`) → 404 `CUSTOMER_NOT_FOUND`. |
+| C6 | Réservation du stock | Décrément atomique conditionnel par ligne, dans la transaction de création, lignes traitées par `productId` croissant (évite les interblocages) ; un échec annule tout → 409 `INSUFFICIENT_STOCK` (produit, quantité demandée, quantité disponible). |
+| C7 | Identifiant de commande | `BIGINT` identity, comme les autres tables. |
+| C8 | Concurrence | Test : commandes simultanées sur les dernières unités → une seule réussit, le stock ne devient jamais négatif. |
+| C9 | Données de test | Les tests (dev et recette) créent leurs propres produits **et clients** et ne dépendent pas du jeu de départ. |
+| C10 | Contrat JSON (CTT-9) | Réponse : `id, customer{id,status}, status, shippingZone, lines[{productId, quantity, unitPrice, unitWeightKg, lineAmount}]` (lignes par `productId` croissant), `amount{subtotal, customerDiscount, volumeDiscount, shippingFee, total}`, `createdAt`, `reservationExpiresAt` ; montants en nombres JSON à 2 décimales ; dates ISO-8601 UTC tronquées à la microseconde ; `Location` en URL absolue. |
+| C11 | Erreurs (CTT-9) | Priorité 400 → 422 → 409 ; messages en anglais ; `VALIDATION_ERROR` avec `errors[{field, message}]` (JSON mal formé, type erroné, identifiant ≤ 0, zone inconnue ou en minuscules inclus) ; `INSUFFICIENT_STOCK` avec `productId`, `requestedQuantity`, `availableQuantity` (première ligne en rupture par `productId`) ; `UNKNOWN_PRODUCT` / `UNKNOWN_CUSTOMER` avec `productId` / `customerId`. Aucune borne maximale. |
+| C12 | Robustesse de l'API (CTT-9) | Types JSON stricts : nombre décimal ou chaîne à la place d'un entier → 400 ; élément `null` dans `lines` → 400 ; toute erreur porte un `code` (y compris 405/415) ; erreur imprévue → 500 `INTERNAL_ERROR` sans détail technique, journalisée ; `BusinessException` commune à la racine de `shared` ; `StockService.reserve` exige une transaction existante (`MANDATORY`) ; `forward-headers-strategy` en prod pour un `Location` correct. |
 
 ### Calcul du montant
 ```
@@ -36,13 +48,24 @@ total        = max(0, apresClient − remiseVolume + port)
 | Cas | HTTP | `code` |
 |---|---|---|
 | Données invalides | 400 | `VALIDATION_ERROR` |
-| Commande / client introuvable | 404 | `ORDER_NOT_FOUND` / `CUSTOMER_NOT_FOUND` |
+| Commande introuvable / client de l'URL introuvable | 404 | `ORDER_NOT_FOUND` / `CUSTOMER_NOT_FOUND` |
+| Client inconnu dans la requête | 422 | `UNKNOWN_CUSTOMER` |
 | Produit inconnu dans la requête | 422 | `UNKNOWN_PRODUCT` |
 | Stock insuffisant | 409 | `INSUFFICIENT_STOCK` |
 | Transition interdite | 409 | `INVALID_ORDER_STATUS` |
 | Annulation après 24 h | 409 | `CANCELLATION_WINDOW_EXPIRED` |
 | Confirmation après 15 min | 409 | `RESERVATION_EXPIRED` |
 | Conflit de mise à jour concurrente | 409 | `CONCURRENT_MODIFICATION` |
+
+Erreurs produites par le framework (liste fermée : tout nouveau code se décide ici) :
+
+| Cas | HTTP | `code` |
+|---|---|---|
+| Requête mal formée détectée par le framework (JSON illisible, type erroné, paramètre d'URL invalide comme `/orders/abc`) | 400 | `VALIDATION_ERROR` |
+| URL inconnue (route inexistante ; à distinguer de `ORDER_NOT_FOUND` : ressource inexistante) | 404 | `NOT_FOUND` |
+| Méthode HTTP non supportée | 405 | `METHOD_NOT_ALLOWED` |
+| Type de contenu non supporté | 415 | `UNSUPPORTED_MEDIA_TYPE` |
+| Erreur imprévue (sans détail technique, journalisée en `ERROR`) | 500 | `INTERNAL_ERROR` |
 
 ## Choix techniques
 - Kotlin / JVM 21 / Spring Boot 4.2.0 / Gradle Kotlin DSL.
@@ -61,7 +84,7 @@ total        = max(0, apresClient − remiseVolume + port)
   - Appels inter-modules synchrones, pas d'événements sans besoin avéré ; base partagée.
   - Écartés : architecture hexagonale (sur-ingénierie pour 4 modules), classes « façade » dédiées, `@NamedInterface` (option B).
 - `Clock` injectable ; `MutableClock` dans les tests ; scheduler désactivé en test.
-- Index : `orders(customer_id, created_at DESC)`, index partiel `orders(reservation_expires_at) WHERE status = 'PENDING'`, `order_line(order_id)`, clés étrangères.
+- Index : `orders(customer_id, created_at DESC)`, index partiel `orders(reservation_expires_at) WHERE status = 'PENDING'`, unicité `order_line(order_id, product_id)` (sert aussi d'index par commande), clés étrangères.
 - N+1 : `open-in-view=false`, `@EntityGraph` / fetch join, test comptant les requêtes.
 - Actuator (`health`, `info` exposés) et OpenAPI (springdoc + Swagger UI).
 - Profils Spring : deux profils seulement.

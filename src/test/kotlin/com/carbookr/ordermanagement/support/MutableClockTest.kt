@@ -29,6 +29,15 @@ class MutableClockTest {
     }
 
     @Test
+    fun `setTo moves the current instant to the given instant`() {
+        val clock = MutableClock(start)
+
+        clock.setTo(Instant.parse("2027-03-01T23:50:37Z"))
+
+        assertThat(clock.instant()).isEqualTo(Instant.parse("2027-03-01T23:50:37Z"))
+    }
+
+    @Test
     fun `uses UTC as its zone`() {
         assertThat(MutableClock(start).zone).isEqualTo(ZoneOffset.UTC)
     }

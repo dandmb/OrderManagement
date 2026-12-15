@@ -1,5 +1,7 @@
 package com.carbookr.ordermanagement.order.pricing
 
+import com.carbookr.ordermanagement.customer.CustomerStatus
+
 /** Single entry point of the order amount calculation (A2, A3, A4, A7, A7b). Pure and deterministic. */
 object OrderPricing {
 
