@@ -57,6 +57,21 @@ class TestData(private val jdbc: JdbcClient) {
     fun orderLineRows(orderId: Long): List<Map<String, Any?>> =
         jdbc.sql("SELECT * FROM order_line WHERE order_id = :id ORDER BY product_id").param("id", orderId).query().listOfRows()
 
+    /**
+     * Cancels an order directly in the database and gives its stock back, as the expiry job (CTT-17) or a customer
+     * cancellation (CTT-11) would: these transitions are not exposed by the API yet.
+     */
+    fun cancelOrderAndReleaseStock(orderId: Long, reason: String) {
+        jdbc.sql("UPDATE orders SET status = 'CANCELLED', cancellation_reason = :reason, version = version + 1 WHERE id = :id")
+            .param("reason", reason).param("id", orderId).update()
+        jdbc.sql(
+            """
+            UPDATE product p SET stock_quantity = p.stock_quantity + l.quantity
+            FROM order_line l WHERE l.order_id = :id AND l.product_id = p.id
+            """,
+        ).param("id", orderId).update()
+    }
+
     fun deleteCreated() {
         if (customerIds.isNotEmpty()) {
             jdbc.sql("DELETE FROM order_line WHERE order_id IN (SELECT id FROM orders WHERE customer_id IN (:ids))")

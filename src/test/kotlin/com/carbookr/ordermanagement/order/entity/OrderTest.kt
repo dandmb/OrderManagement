@@ -1,6 +1,8 @@
 package com.carbookr.ordermanagement.order.entity
 
 import com.carbookr.ordermanagement.customer.CustomerStatus
+import com.carbookr.ordermanagement.order.exception.InvalidOrderStatusException
+import com.carbookr.ordermanagement.order.exception.ReservationExpiredException
 import com.carbookr.ordermanagement.order.pricing.PriceBreakdown
 import com.carbookr.ordermanagement.order.pricing.ShippingZone
 import org.assertj.core.api.Assertions.assertThat
@@ -11,6 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 class OrderTest {
 
@@ -82,6 +85,76 @@ class OrderTest {
                 total = BigDecimal("101.75"),
             ),
         )
+    }
+
+    // --- Confirmation (C15, C15b) -----------------------------------------------------------------------------------
+
+    /** A saved order: refusals name the order id, assigned by the database. */
+    private fun saved(order: Order, id: Long = 7): Order {
+        Order::class.java.getDeclaredField("id").apply { isAccessible = true }.set(order, id)
+        return order
+    }
+
+    @Test
+    fun `a new order has no cancellation reason`() {
+        assertThat(create().cancellationReason).isNull()
+    }
+
+    @ParameterizedTest(name = "created {0}, confirmed {1}")
+    @CsvSource(
+        "2026-12-15T10:00:00Z,           2026-12-15T10:05:00Z",
+        "2026-12-15T10:00:00Z,           2026-12-15T10:14:59.999999Z",
+        "2026-12-15T10:00:00Z,           2026-12-15T10:14:59.999999999Z",
+        "2026-12-15T10:00:00.123456789Z, 2026-12-15T10:15:00.123455999Z",
+    )
+    fun `a pending order confirmed before its deadline becomes confirmed and loses its deadline`(createdAt: String, confirmedAt: String) {
+        val order = saved(create(at = Instant.parse(createdAt)))
+
+        order.confirm(Instant.parse(confirmedAt))
+
+        assertThat(order.status).isEqualTo(OrderStatus.CONFIRMED)
+        assertThat(order.reservationExpiresAt).isNull()
+        assertThat(order.cancellationReason).isNull()
+        assertThat(order.createdAt).isEqualTo(Instant.parse(createdAt).truncatedTo(ChronoUnit.MICROS))
+    }
+
+    @ParameterizedTest(name = "created {0}, confirmed {1}")
+    @CsvSource(
+        // Exactly 15 minutes: refused (K2).
+        "2026-12-15T10:00:00Z,           2026-12-15T10:15:00Z,              2026-12-15T10:15:00Z",
+        "2026-12-15T10:00:00Z,           2026-12-15T10:15:00.000001Z,       2026-12-15T10:15:00Z",
+        "2026-12-15T10:00:00Z,           2026-12-15T10:20:00Z,              2026-12-15T10:15:00Z",
+        // Q10: judged on the stored deadline (10:15:00.123456), not on the nanoseconds of the creation instant.
+        "2026-12-15T10:00:00.123456789Z, 2026-12-15T10:15:00.123456500Z, 2026-12-15T10:15:00.123456Z",
+    )
+    fun `a pending order confirmed at or after its deadline is refused as expired and left unchanged`(
+        createdAt: String,
+        confirmedAt: String,
+        deadline: String,
+    ) {
+        val order = saved(create(at = Instant.parse(createdAt)))
+
+        assertThatThrownBy { order.confirm(Instant.parse(confirmedAt)) }
+            .isInstanceOf(ReservationExpiredException::class.java)
+            .hasMessage("Order 7 can no longer be confirmed: its stock reservation expired at $deadline.")
+        assertThat(order.status).isEqualTo(OrderStatus.PENDING)
+        assertThat(order.cancellationReason).isNull()
+        assertThat(order.reservationExpiresAt).isEqualTo(Instant.parse(deadline))
+    }
+
+    @ParameterizedTest(name = "confirmed again at {0}")
+    @CsvSource("2026-12-15T10:06:00Z", "2026-12-15T10:30:00Z")
+    fun `confirming a confirmed order is refused with its current status, even after the original deadline`(now: String) {
+        val order = saved(create())
+        order.confirm(Instant.parse("2026-12-15T10:05:00Z"))
+
+        assertThatThrownBy { order.confirm(Instant.parse(now)) }
+            .isInstanceOf(InvalidOrderStatusException::class.java)
+            .hasMessage("Order 7 is CONFIRMED: only a PENDING order can be confirmed.")
+            .extracting { (it as InvalidOrderStatusException).properties }
+            .isEqualTo(mapOf("orderId" to 7L, "currentStatus" to "CONFIRMED"))
+        assertThat(order.status).isEqualTo(OrderStatus.CONFIRMED)
+        assertThat(order.reservationExpiresAt).isNull()
     }
 
     @Test

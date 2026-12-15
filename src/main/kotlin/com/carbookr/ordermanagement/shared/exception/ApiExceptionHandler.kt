@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatusCode
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.validation.BindException
 import org.springframework.validation.FieldError as SpringFieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
@@ -32,6 +33,21 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         problem.setProperty(CODE, exception.code)
         exception.properties.forEach(problem::setProperty)
         return ResponseEntity.status(exception.status).body(problem)
+    }
+
+    /**
+     * `@Version` conflict detected at commit: another request modified the same row meanwhile (A13, C15-K7).
+     * The message says "the order" because Order is the only versioned entity today: adapt it if another gets `@Version`.
+     */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
+    fun handleOptimisticLockingFailure(exception: ObjectOptimisticLockingFailureException): ResponseEntity<ProblemDetail> {
+        logger.warn("Concurrent modification of ${exception.persistentClassName} ${exception.identifier}")
+        val problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.CONFLICT,
+            "The order was modified by another request at the same time: reload it and try again.",
+        )
+        problem.setProperty(CODE, "CONCURRENT_MODIFICATION")
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem)
     }
 
     override fun handleMethodArgumentNotValid(

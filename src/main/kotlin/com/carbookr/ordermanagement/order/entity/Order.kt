@@ -1,6 +1,8 @@
 package com.carbookr.ordermanagement.order.entity
 
 import com.carbookr.ordermanagement.customer.CustomerStatus
+import com.carbookr.ordermanagement.order.exception.InvalidOrderStatusException
+import com.carbookr.ordermanagement.order.exception.ReservationExpiredException
 import com.carbookr.ordermanagement.order.pricing.OrderPricing
 import com.carbookr.ordermanagement.order.pricing.PriceBreakdown
 import com.carbookr.ordermanagement.order.pricing.ShippingZone
@@ -40,17 +42,28 @@ class Order private constructor(
     @Column(name = "created_at", nullable = false, updatable = false)
     val createdAt: Instant,
 
-    // Nullable in the database: the confirmation removes the deadline (A5). The type becomes `Instant?` in CTT-10.
-    @Column(name = "reservation_expires_at")
-    val reservationExpiresAt: Instant,
+    reservationExpiresAt: Instant,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long? = null
 
+    // Status, deadline and cancellation reason only change through the transitions below (protected: JPA proxies).
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    val status: OrderStatus = OrderStatus.PENDING
+    var status: OrderStatus = OrderStatus.PENDING
+        protected set
+
+    /** End of the stock reservation, as stored (microseconds); null once confirmed (A5), kept once cancelled (Q11). */
+    @Column(name = "reservation_expires_at")
+    var reservationExpiresAt: Instant? = reservationExpiresAt
+        protected set
+
+    /** Null unless the order is CANCELLED (A6). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancellation_reason")
+    var cancellationReason: CancellationReason? = null
+        protected set
 
     @Column(nullable = false, updatable = false)
     private val subtotal: BigDecimal = amount.subtotal
@@ -79,6 +92,26 @@ class Order private constructor(
 
     /** Amounts stored at creation, never recomputed (C3). */
     val amount: PriceBreakdown get() = PriceBreakdown(subtotal, customerDiscount, volumeDiscount, shippingFee, total)
+
+    /**
+     * PENDING -> CONFIRMED while [now] is before the stored reservation deadline (K2, Q10); the deadline is removed (A5).
+     * A refusal is thrown before any change (C15b): a status that cannot be confirmed (K4), unless the order was
+     * cancelled as expired, or a reservation whose deadline has passed.
+     */
+    fun confirm(now: Instant) {
+        if (status != OrderStatus.PENDING) {
+            throw if (cancellationReason == CancellationReason.RESERVATION_EXPIRED) expired()
+                  else InvalidOrderStatusException(savedId(), status)
+        }
+        if (!now.isBefore(checkNotNull(reservationExpiresAt))) throw expired()
+        status = OrderStatus.CONFIRMED
+        reservationExpiresAt = null
+    }
+
+    /** An expired order keeps its deadline (Q11). */
+    private fun expired() = ReservationExpiredException(savedId(), checkNotNull(reservationExpiresAt))
+
+    private fun savedId(): Long = checkNotNull(id) { "order must be persisted" }
 
     companion object {
 

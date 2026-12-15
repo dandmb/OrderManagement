@@ -12,6 +12,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
 import org.springframework.web.bind.annotation.GetMapping
@@ -30,6 +31,9 @@ class ApiExceptionHandlerTest {
 
         @GetMapping("/test-errors/boom")
         fun boom(): String = throw IllegalStateException("secret technical detail")
+
+        @GetMapping("/test-errors/conflict")
+        fun conflict(): String = throw ObjectOptimisticLockingFailureException("Order", 7L)
 
         @GetMapping("/test-errors/items/{id}")
         fun item(@PathVariable id: Long): String = "item $id"
@@ -71,5 +75,15 @@ class ApiExceptionHandlerTest {
         assertProblem(result, HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
         assertThat(result.response.contentAsString).doesNotContain("secret technical detail")
         assertThat(output.out).contains("ERROR").contains("secret technical detail")
+    }
+
+    @Test
+    fun `a version conflict is a 409 CONCURRENT_MODIFICATION asking to reload, logged as a warning`(output: CapturedOutput) {
+        val result = mockMvc.get().uri("/test-errors/conflict").exchange()
+
+        assertProblem(result, HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION")
+        assertThat(result).bodyJson().extractingPath("$.detail")
+            .isEqualTo("The order was modified by another request at the same time: reload it and try again.")
+        assertThat(output.out).contains("WARN").contains("Concurrent modification")
     }
 }

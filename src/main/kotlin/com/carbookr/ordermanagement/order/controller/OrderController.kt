@@ -30,4 +30,10 @@ class OrderController(private val orderService: OrderService) {
         // Explicit message: the default one follows the request locale, error messages must stay in English (C11).
         @PathVariable @Positive(message = "must be greater than 0") id: Long,
     ): OrderResponse = orderService.getOrder(id)
+
+    /** No request body: any body or content type sent is ignored (Q14). */
+    @PostMapping("/{id}/confirm")
+    fun confirmOrder(
+        @PathVariable @Positive(message = "must be greater than 0") id: Long,
+    ): OrderResponse = orderService.confirmOrder(id)
 }
