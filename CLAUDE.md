@@ -39,11 +39,15 @@ Détails dans `docs/decisions.md`.
 - `open-in-view=false`, associations `LAZY`, pas de N+1, index alignés sur les requêtes.
 - Une migration Flyway commitée n'est jamais modifiée : on en ajoute une nouvelle.
 - Pas de dépendance ni d'abstraction non exigée par une story (YAGNI).
+- Kotlin : jamais de `data class` pour une entité JPA ; `data class` pour les DTO et les objets de valeur immuables.
 
 ## Workflow par fonctionnalité
-Ticket Jira `CTT-n` → branche `feature/CTT-n-<sujet>` →
+Branches : `feature/CTT-n-<sujet>` part de `develop` et sa PR vise `develop` ;
+`main` ne reçoit que les livraisons (PR `develop` → `main` + tag `vX.Y.Z`).
+
+Ticket Jira `CTT-n` → branche `feature/CTT-n-<sujet>` (depuis `develop`) →
 PO (story) → **validation Dan** → Dev (TDD) → Reviewer → **arbitrage Dan** → Dev (corrections)
-→ Testeur (recette) → **validation Dan** → Dan commite, pousse, ouvre la PR.
+→ Testeur (recette) → **validation Dan** → Dan commite, pousse, ouvre la PR vers `develop`.
 
 Chaque agent termine par une section `## Rapport au lead` (10 lignes max).
 L'agent principal résume chaque intervention dans la conversation et dans `docs/journal-agents.md`,

@@ -14,6 +14,7 @@ Toute évolution de ce fichier passe par la validation de Dan.
 | A6 | Réservation expirée | La commande passe en `CANCELLED` avec `cancellationReason = RESERVATION_EXPIRED` (sinon `CUSTOMER_REQUEST`). Confirmer après expiration → 409. Pas de statut supplémentaire. |
 | A7 | Arrondis | Chaque montant du détail (sous-total, remise client, remise volume, port, total) est arrondi au centime, HALF_UP. Les seuils sont évalués sur le montant arrondi de l'étape précédente. Prix en entrée : 2 décimales max. |
 | A7b | Montant jamais négatif | Plancher `max(0, total)`. Avec les règles visibles, ce cas ne peut pas se produire (noté dans le README). |
+| A7c | Détail du montant (CTT-8) | Remises exprimées en montants positifs retranchés ; montants toujours à 2 décimales (domaine et JSON) ; poids à 3 décimales ; poids et prix unitaires strictement positifs (contraintes V1), donc poids total > 0. |
 | A8 | Catalogue et clients | Tables `product` (prix, poids unitaire, stock) et `customer` (statut) pré-remplies par Flyway. La requête envoie `customerId`, et `productId` + `quantity` par ligne. Prix et poids sont copiés dans la ligne. |
 | A9 | Expiration | Job planifié (60 s) qui libère les réservations expirées, **et** contrôle de `expiresAt` à la confirmation. |
 | A10 | Fenêtre d'annulation | Autorisée si `now < createdAt + 24 h` (refusée à 24 h pile). Annuler une commande CANCELLED → 409. |
@@ -72,7 +73,7 @@ total        = max(0, apresClient − remiseVolume + port)
 
 ## Organisation
 - Agents : `po`, `dev` (TDD + tests unitaires), `reviewer` (grille validée), `testeur` (recette fonctionnelle boîte noire).
-- Une branche par étape `feature/CTT-n-<sujet>` ; CI dès le socle ; seul Dan commite et pousse.
+- Branches : `feature/CTT-n-<sujet>` créée depuis `develop`, PR vers `develop` (intégration) ; `main` = livraisons uniquement (PR `develop` → `main`, puis tag). CI sur les push vers `develop` et `main` et sur toutes les PR. Seul Dan commite et pousse.
 - Livraisons : `v1.0.0` API non sécurisée ; `v2.0.0` API sécurisée (JWT, administration des produits — à définir).
-- CD : la fusion vers la branche de prod construit et publie l'image Docker (détails à définir).
+- CD : la fusion vers `main` construit et publie l'image Docker (détails à définir).
 - Documentation : dépôt = source de vérité ; Jira (suivi) et Confluence (reprise de la doc).
