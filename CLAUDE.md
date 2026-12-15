@@ -18,6 +18,7 @@ Kotlin, JVM 21, Spring Boot 4.2.0, Gradle (Kotlin DSL), PostgreSQL (Docker Compo
 Flyway, JUnit 5 + AssertJ, Testcontainers, Actuator, springdoc-openapi. CI GitHub Actions.
 
 ## Commandes
+- Installation (une seule fois) : `cp .env.example .env`
 - Base locale : `docker compose up -d`
 - Build + tests : `./gradlew build` (Docker requis pour Testcontainers)
 - Lancement : `./gradlew bootRun`
