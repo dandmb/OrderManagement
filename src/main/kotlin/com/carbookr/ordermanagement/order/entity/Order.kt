@@ -1,6 +1,7 @@
 package com.carbookr.ordermanagement.order.entity
 
 import com.carbookr.ordermanagement.customer.CustomerStatus
+import com.carbookr.ordermanagement.order.exception.CancellationWindowExpiredException
 import com.carbookr.ordermanagement.order.exception.InvalidOrderStatusException
 import com.carbookr.ordermanagement.order.exception.ReservationExpiredException
 import com.carbookr.ordermanagement.order.pricing.OrderPricing
@@ -54,7 +55,7 @@ class Order private constructor(
     var status: OrderStatus = OrderStatus.PENDING
         protected set
 
-    /** End of the stock reservation, as stored (microseconds); null once confirmed (A5), kept once cancelled (Q11). */
+    /** End of the stock reservation, as stored (microseconds); only set while PENDING: null once confirmed or cancelled (C16b). */
     @Column(name = "reservation_expires_at")
     var reservationExpiresAt: Instant? = reservationExpiresAt
         protected set
@@ -101,15 +102,32 @@ class Order private constructor(
     fun confirm(now: Instant) {
         if (status != OrderStatus.PENDING) {
             throw if (cancellationReason == CancellationReason.RESERVATION_EXPIRED) expired()
-                  else InvalidOrderStatusException(savedId(), status)
+                  else InvalidOrderStatusException(savedId(), status, "only a PENDING order can be confirmed")
         }
         if (!now.isBefore(checkNotNull(reservationExpiresAt))) throw expired()
         status = OrderStatus.CONFIRMED
         reservationExpiresAt = null
     }
 
-    /** An expired order keeps its deadline (Q11). */
-    private fun expired() = ReservationExpiredException(savedId(), checkNotNull(reservationExpiresAt))
+    /**
+     * PENDING or CONFIRMED -> CANCELLED by the customer while [now] is before the stored creation instant + 24 hours
+     * (A10, C16). The status is checked before the window (L3); a refusal is thrown before any change (L5).
+     * A PENDING order whose reservation expired but was not processed by the job can still be cancelled (L4).
+     * The deadline is cleared: no stock stays reserved (C16b). Giving the stock back is the service's job.
+     */
+    fun cancel(now: Instant) {
+        if (status == OrderStatus.CANCELLED) {
+            throw InvalidOrderStatusException(savedId(), status, "only a PENDING or CONFIRMED order can be cancelled")
+        }
+        val windowEnd = createdAt + CANCELLATION_WINDOW
+        if (!now.isBefore(windowEnd)) throw CancellationWindowExpiredException(savedId(), windowEnd)
+        status = OrderStatus.CANCELLED
+        cancellationReason = CancellationReason.CUSTOMER_REQUEST
+        reservationExpiresAt = null
+    }
+
+    /** The deadline is derived from the creation: it is null once the order is no longer PENDING (C16b). */
+    private fun expired() = ReservationExpiredException(savedId(), createdAt + RESERVATION_DURATION)
 
     private fun savedId(): Long = checkNotNull(id) { "order must be persisted" }
 
@@ -117,6 +135,9 @@ class Order private constructor(
 
         /** Stock reservation length, identical for every customer status. */
         val RESERVATION_DURATION: Duration = Duration.ofMinutes(15)
+
+        /** A customer can cancel an order until 24 hours after its creation, excluded (A10). */
+        val CANCELLATION_WINDOW: Duration = Duration.ofHours(24)
 
         fun create(
             customerId: Long,

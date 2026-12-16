@@ -58,11 +58,16 @@ class TestData(private val jdbc: JdbcClient) {
         jdbc.sql("SELECT * FROM order_line WHERE order_id = :id ORDER BY product_id").param("id", orderId).query().listOfRows()
 
     /**
-     * Cancels an order directly in the database and gives its stock back, as the expiry job (CTT-17) or a customer
-     * cancellation (CTT-11) would: these transitions are not exposed by the API yet.
+     * Cancels an order directly in the database, clearing its deadline (C16b), and gives its stock back, as the expiry
+     * job (CTT-17) will: this transition is not exposed by the API yet.
      */
     fun cancelOrderAndReleaseStock(orderId: Long, reason: String) {
-        jdbc.sql("UPDATE orders SET status = 'CANCELLED', cancellation_reason = :reason, version = version + 1 WHERE id = :id")
+        jdbc.sql(
+            """
+            UPDATE orders SET status = 'CANCELLED', cancellation_reason = :reason, reservation_expires_at = NULL,
+            version = version + 1 WHERE id = :id
+            """,
+        )
             .param("reason", reason).param("id", orderId).update()
         jdbc.sql(
             """

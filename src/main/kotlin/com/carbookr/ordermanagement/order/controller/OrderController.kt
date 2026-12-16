@@ -36,4 +36,10 @@ class OrderController(private val orderService: OrderService) {
     fun confirmOrder(
         @PathVariable @Positive(message = "must be greater than 0") id: Long,
     ): OrderResponse = orderService.confirmOrder(id)
+
+    /** No request body: any body or content type sent is ignored, as for the confirmation (Q14). */
+    @PostMapping("/{id}/cancel")
+    fun cancelOrder(
+        @PathVariable @Positive(message = "must be greater than 0") id: Long,
+    ): OrderResponse = orderService.cancelOrder(id)
 }
