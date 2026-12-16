@@ -6,13 +6,7 @@ import org.springframework.context.annotation.Bean
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 
-/**
- * Test configuration exposing a PostgreSQL 17 container through `@ServiceConnection`.
- *
- * The container is a JVM-wide singleton: it is started once, on first use, and shared by every
- * Spring test context importing this configuration (`@Import(TestcontainersConfiguration::class)`).
- * Closing a context does not stop it; Testcontainers removes it when the JVM exits.
- */
+/** PostgreSQL 17 container shared by every test context of the JVM, started on first use and never stopped by a context. */
 @TestConfiguration(proxyBeanMethods = false)
 class TestcontainersConfiguration {
 

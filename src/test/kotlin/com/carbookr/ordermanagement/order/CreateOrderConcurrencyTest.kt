@@ -3,6 +3,7 @@ package com.carbookr.ordermanagement.order
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
+import com.carbookr.ordermanagement.support.orderJson
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -47,11 +48,6 @@ class CreateOrderConcurrencyTest {
 
     private data class Response(val status: Int, val body: String)
 
-    private fun orderBody(customerId: Long, vararg lines: Pair<Long, Int>) =
-        """{"customerId":$customerId,"shippingZone":"FRANCE","lines":[${
-            lines.joinToString(",") { (productId, quantity) -> """{"productId":$productId,"quantity":$quantity}""" }
-        }]}"""
-
     private fun postSimultaneously(bodies: List<String>): List<Response> {
         val executor = Executors.newFixedThreadPool(bodies.size)
         try {
@@ -80,7 +76,7 @@ class CreateOrderConcurrencyTest {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 1)
 
-        val responses = postSimultaneously(List(5) { orderBody(customer, product to 1) })
+        val responses = postSimultaneously(List(5) { orderJson(customer, product to 1) })
 
         assertThat(responses.map { it.status }).containsOnly(201, 409)
         assertThat(responses.withStatus(201)).singleElement().satisfies({ assertThat(it.body).contains("\"total\":10.00") })
@@ -98,7 +94,7 @@ class CreateOrderConcurrencyTest {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 5)
 
-        val responses = postSimultaneously(List(4) { orderBody(customer, product to 2) })
+        val responses = postSimultaneously(List(4) { orderJson(customer, product to 2) })
 
         assertThat(responses.map { it.status }).containsOnly(201, 409)
         assertThat(responses.withStatus(201)).hasSize(2)
@@ -123,7 +119,7 @@ class CreateOrderConcurrencyTest {
         val productB = data.createProduct("10.00", "0.100", stock = 1)
 
         val responses = postSimultaneously(
-            listOf(orderBody(customer, productA to 1, productB to 1), orderBody(customer, productB to 1, productA to 1)),
+            listOf(orderJson(customer, productA to 1, productB to 1), orderJson(customer, productB to 1, productA to 1)),
         )
 
         assertThat(responses.map { it.status }).containsExactlyInAnyOrder(201, 409)

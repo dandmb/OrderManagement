@@ -9,7 +9,9 @@ import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.SqlStatementRecorder
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
-import com.jayway.jsonpath.JsonPath
+import com.carbookr.ordermanagement.support.body
+import com.carbookr.ordermanagement.support.createOrder
+import com.carbookr.ordermanagement.support.storedInstant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -22,16 +24,13 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
 import org.springframework.transaction.CannotCreateTransactionException
 import org.springframework.transaction.support.TransactionCallback
 import org.springframework.transaction.support.TransactionTemplate
-import java.sql.Timestamp
 import java.time.Instant
-import java.time.OffsetDateTime
 
 /**
  * Reservation expiry job (CTT-17, C17): criteria CA1 to CA6 of the story. The scheduler is disabled in tests (J7):
@@ -85,31 +84,14 @@ class ReservationExpiryJobTest {
         clock.setTo(MutableClockConfiguration.DEFAULT_INSTANT)
     }
 
-    private fun createOrder(customerId: Long, vararg lines: Pair<Long, Int>): Long {
-        val body = """{"customerId":$customerId,"shippingZone":"FRANCE","lines":[${
-            lines.joinToString(",") { (productId, quantity) -> """{"productId":$productId,"quantity":$quantity}""" }
-        }]}"""
-        val result = mockMvc.post().uri("/orders").contentType(MediaType.APPLICATION_JSON).content(body).exchange()
-        assertThat(result).hasStatus(HttpStatus.CREATED)
-        return JsonPath.read<Number>(result.body(), "$.id").toLong()
-    }
-
     private fun getOrder(id: Long): MvcTestResult = mockMvc.get().uri("/orders/$id").exchange()
 
     private fun at(instant: String) = clock.setTo(Instant.parse(instant))
 
-    private fun MvcTestResult.body(): String = response.contentAsString
-
     private data class StoredOrder(val status: Any?, val cancellationReason: Any?, val reservationExpiresAt: Instant?, val version: Any?)
 
     private fun storedOrder(orderId: Long): StoredOrder = data.orderRow(orderId).let {
-        val deadline = when (val value = it["reservation_expires_at"]) {
-            null -> null
-            is OffsetDateTime -> value.toInstant()
-            is Timestamp -> value.toInstant()
-            else -> error("unexpected type ${value::class}")
-        }
-        StoredOrder(it["status"], it["cancellation_reason"], deadline, it["version"])
+        StoredOrder(it["status"], it["cancellation_reason"], storedInstant(it["reservation_expires_at"]), it["version"])
     }
 
     private fun expired(version: Long = 1) = StoredOrder("CANCELLED", "RESERVATION_EXPIRED", null, version)
@@ -122,7 +104,7 @@ class ReservationExpiryJobTest {
         val customer = data.createCustomer("PREMIUM")
         val productA = data.createProduct("40.00", "0.500", stock = 10)
         val productB = data.createProduct("25.00", "0.300", stock = 5)
-        val orderId = createOrder(customer, productB to 1, productA to 2)
+        val orderId = mockMvc.createOrder(customer, productB to 1, productA to 2)
         assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(8, 4)
         at("2026-12-15T10:20:00Z")
 
@@ -147,7 +129,7 @@ class ReservationExpiryJobTest {
     ) {
         val customer = data.createCustomer("STANDARD")
         val productA = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, productA to 2)
+        val orderId = mockMvc.createOrder(customer, productA to 2)
         val pending = storedOrder(orderId)
         assertThat(pending).isEqualTo(StoredOrder("PENDING", null, Instant.parse("2026-12-15T10:15:00Z"), 0L))
 
@@ -172,9 +154,9 @@ class ReservationExpiryJobTest {
     fun `CA3 confirmed and cancelled orders are never touched, only the pending one is expired`() {
         val customer = data.createCustomer("STANDARD")
         val productA = data.createProduct("10.00", "0.100", stock = 10)
-        val confirmed = createOrder(customer, productA to 1)
-        val cancelled = createOrder(customer, productA to 2)
-        val pending = createOrder(customer, productA to 1)
+        val confirmed = mockMvc.createOrder(customer, productA to 1)
+        val cancelled = mockMvc.createOrder(customer, productA to 2)
+        val pending = mockMvc.createOrder(customer, productA to 1)
         at("2026-12-15T10:05:00Z")
         assertThat(mockMvc.post().uri("/orders/$confirmed/confirm").exchange()).hasStatus(HttpStatus.OK)
         assertThat(mockMvc.post().uri("/orders/$cancelled/cancel").exchange()).hasStatus(HttpStatus.OK)
@@ -195,7 +177,7 @@ class ReservationExpiryJobTest {
         val productA = data.createProduct("10.00", "0.100", stock = 101)
         val orders = (1..101).map { n ->
             clock.setTo(MutableClockConfiguration.DEFAULT_INSTANT.plusSeconds(n.toLong()))
-            createOrder(customer, productA to 1)
+            mockMvc.createOrder(customer, productA to 1)
         }
         assertThat(data.stockOf(productA)).isEqualTo(0)
         at("2026-12-15T10:30:00Z")
@@ -236,11 +218,11 @@ class ReservationExpiryJobTest {
         val productA = data.createProduct("10.00", "0.100", stock = 10)
         val productB = data.createProduct("10.00", "0.100", stock = 5)
         val productC = data.createProduct("10.00", "0.100", stock = 7)
-        val order1 = createOrder(customer, productA to 2)
+        val order1 = mockMvc.createOrder(customer, productA to 2)
         at("2026-12-15T10:01:00Z")
-        val order2 = createOrder(customer, productB to 1)
+        val order2 = mockMvc.createOrder(customer, productB to 1)
         at("2026-12-15T10:02:00Z")
-        val order3 = createOrder(customer, productC to 3)
+        val order3 = mockMvc.createOrder(customer, productC to 3)
         assertThat(listOf(data.stockOf(productA), data.stockOf(productB), data.stockOf(productC))).containsExactly(8, 4, 4)
         val order2Before = storedOrder(order2)
         at("2026-12-15T10:30:00Z")
@@ -287,11 +269,11 @@ class ReservationExpiryJobTest {
     ) {
         val customer = data.createCustomer("STANDARD")
         val productA = data.createProduct("10.00", "0.100", stock = 10)
-        val order1 = createOrder(customer, productA to 1)
+        val order1 = mockMvc.createOrder(customer, productA to 1)
         at("2026-12-15T10:01:00Z")
-        val order2 = createOrder(customer, productA to 2)
+        val order2 = mockMvc.createOrder(customer, productA to 2)
         at("2026-12-15T10:02:00Z")
-        val order3 = createOrder(customer, productA to 3)
+        val order3 = mockMvc.createOrder(customer, productA to 3)
         val order2Before = storedOrder(order2)
         val order3Before = storedOrder(order3)
         at("2026-12-15T10:30:00Z")
@@ -319,7 +301,7 @@ class ReservationExpiryJobTest {
     fun `CA6 an order expired by the job can be neither confirmed nor cancelled and its stock is never given back again`() {
         val customer = data.createCustomer("STANDARD")
         val productA = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, productA to 2)
+        val orderId = mockMvc.createOrder(customer, productA to 2)
         at("2026-12-15T10:20:00Z")
         job.expireReservations()
         assertThat(data.stockOf(productA)).isEqualTo(10)
@@ -353,7 +335,7 @@ class ReservationExpiryJobTest {
         val customer = data.createCustomer("STANDARD")
         val productA = data.createProduct("10.00", "0.100", stock = 10)
         val productB = data.createProduct("20.00", "0.200", stock = 5)
-        createOrder(customer, productA to 2, productB to 1)
+        mockMvc.createOrder(customer, productA to 2, productB to 1)
         at("2026-12-15T10:20:00Z")
         SqlStatementRecorder.clear()
 

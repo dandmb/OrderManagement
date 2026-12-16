@@ -9,6 +9,7 @@ import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
+import com.carbookr.ordermanagement.support.createOrder
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -23,7 +24,6 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.MockMvc
@@ -89,15 +89,6 @@ class ReservationExpiryConcurrencyTest {
         clock.setTo(MutableClockConfiguration.DEFAULT_INSTANT)
     }
 
-    private fun createOrder(customerId: Long, vararg lines: Pair<Long, Int>): Long {
-        val body = """{"customerId":$customerId,"shippingZone":"FRANCE","lines":[${
-            lines.joinToString(",") { (productId, quantity) -> """{"productId":$productId,"quantity":$quantity}""" }
-        }]}"""
-        val response = mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().response
-        assertThat(response.status).isEqualTo(201)
-        return JsonPath.read<Number>(response.contentAsString, "$.id").toLong()
-    }
-
     private fun at(instant: String) = clock.setTo(Instant.parse(instant))
 
     private data class StoredOrder(val status: Any?, val cancellationReason: Any?, val reservationExpiresAt: Any?, val version: Any?)
@@ -113,7 +104,7 @@ class ReservationExpiryConcurrencyTest {
     fun `CA7 two simultaneous passes expire each order once and give its stock back once`(output: CapturedOutput) {
         val customer = data.createCustomer("STANDARD")
         val productA = data.createProduct("10.00", "0.100", stock = 20)
-        val orders = (1..10).map { createOrder(customer, productA to 2) }
+        val orders = (1..10).map { mockMvc.createOrder(customer, productA to 2) }
         assertThat(data.stockOf(productA)).isEqualTo(0)
         at("2026-12-15T10:30:00Z")
         val start = CountDownLatch(1)
@@ -131,7 +122,7 @@ class ReservationExpiryConcurrencyTest {
     private fun pendingOrderOfTwoUnits(): Pair<Long, Long> {
         val customer = data.createCustomer("STANDARD")
         val productA = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, productA to 2)
+        val orderId = mockMvc.createOrder(customer, productA to 2)
         assertThat(data.stockOf(productA)).isEqualTo(8)
         return orderId to productA
     }
@@ -250,7 +241,7 @@ class ReservationExpiryConcurrencyTest {
         val customer = data.createCustomer("STANDARD")
         val productA = data.createProduct("10.00", "0.100", stock = 40)
         val productB = data.createProduct("20.00", "0.200", stock = 20)
-        val orders = (1..20).map { createOrder(customer, productA to 2, productB to 1) }
+        val orders = (1..20).map { mockMvc.createOrder(customer, productA to 2, productB to 1) }
         assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(0, 0)
         at("2026-12-15T10:20:00Z")
         val start = CountDownLatch(1)

@@ -1,6 +1,7 @@
 package com.carbookr.ordermanagement.shared.exception
 
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
+import com.carbookr.ordermanagement.support.assertProblem
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -14,7 +15,6 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.test.web.servlet.assertj.MockMvcTester
-import org.springframework.test.web.servlet.assertj.MvcTestResult
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RestController
@@ -41,15 +41,6 @@ class ApiExceptionHandlerTest {
 
     @Autowired
     private lateinit var mockMvc: MockMvcTester
-
-    private fun assertProblem(result: MvcTestResult, status: HttpStatus, code: String) {
-        assertThat(result).hasStatus(status)
-        assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(status.value())
-        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo(code)
-        assertThat(result).bodyJson().extractingPath("$.detail").asString().isNotBlank()
-        assertThat(result.response.contentAsString).doesNotContain("Exception", "com.carbookr", "org.springframework", "trace")
-    }
 
     @Test
     fun `an unsupported method is a 405 problem with a code`() {

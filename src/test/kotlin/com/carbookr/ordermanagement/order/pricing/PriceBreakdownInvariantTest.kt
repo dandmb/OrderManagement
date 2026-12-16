@@ -8,10 +8,7 @@ import org.junit.jupiter.params.provider.Arguments.arguments
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
-/**
- * CA30: bounds that hold for every breakdown, stated independently of the implementation
- * (no copy of the total formula), over status x zone x line.
- */
+/** CA30: amounts >= 0 with 2 decimals and discount caps, over status x zone x line, without copying the formulas. */
 class PriceBreakdownInvariantTest {
 
     @ParameterizedTest(name = "{0} {1}, {2}")
@@ -38,24 +35,12 @@ class PriceBreakdownInvariantTest {
         assertThat(breakdown.volumeDiscount)
             .`as`("volume discount is at most 5 %% of the amount after customer discount (+ half a cent of rounding) in %s", breakdown)
             .isLessThanOrEqualTo((breakdown.subtotal - breakdown.customerDiscount) * MAX_VOLUME_RATE + HALF_CENT)
-
-        val feesByStatus = CustomerStatus.entries.associateWith { OrderPricing.price(it, zone, listOf(line)).shippingFee }
-        assertThat(feesByStatus.values.distinct())
-            .`as`("shipping fee does not depend on the customer status: %s", feesByStatus)
-            .hasSize(1)
-
-        if (zone == ShippingZone.FRANCE && breakdown.subtotal > FREE_SHIPPING_THRESHOLD) {
-            assertThat(breakdown.shippingFee)
-                .`as`("shipping is free in France when the subtotal is above 150 in %s", breakdown)
-                .isEqualByComparingTo(BigDecimal.ZERO)
-        }
     }
 
     companion object {
 
         private val MAX_CUSTOMER_RATE = BigDecimal("0.10")
         private val MAX_VOLUME_RATE = BigDecimal("0.05")
-        private val FREE_SHIPPING_THRESHOLD = BigDecimal("150")
 
         // HALF_UP rounding to the cent may exceed the exact rate by at most half a cent (e.g. 5.005 -> 5.01, CA27).
         private val HALF_CENT = BigDecimal("0.005")

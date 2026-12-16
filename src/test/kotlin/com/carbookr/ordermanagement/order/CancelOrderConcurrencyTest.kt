@@ -8,6 +8,7 @@ import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
+import com.carbookr.ordermanagement.support.createOrder
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -18,7 +19,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.test.web.servlet.MockMvc
@@ -91,11 +91,9 @@ class CancelOrderConcurrencyTest {
     private fun pendingOrder(): Pair<Long, Long> {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val body = """{"customerId":$customer,"shippingZone":"FRANCE","lines":[{"productId":$product,"quantity":2}]}"""
-        val response = mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().response
-        assertThat(response.status).isEqualTo(201)
+        val orderId = mockMvc.createOrder(customer, product to 2)
         assertThat(data.stockOf(product)).isEqualTo(8)
-        return JsonPath.read<Number>(response.contentAsString, "$.id").toLong() to product
+        return orderId to product
     }
 
     private fun at(instant: String) = clock.setTo(Instant.parse(instant))

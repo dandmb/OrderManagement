@@ -6,6 +6,7 @@ import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
+import com.carbookr.ordermanagement.support.createOrder
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -17,7 +18,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -75,16 +75,6 @@ class ConfirmOrderConcurrencyTest {
         val code: String? get() = if (status == 200) null else JsonPath.read(body, "$.code")
     }
 
-    private fun createOrder(customerId: Long, vararg lines: Pair<Long, Int>): Long {
-        val body = """{"customerId":$customerId,"shippingZone":"FRANCE","lines":[${
-            lines.joinToString(",") { (productId, quantity) -> """{"productId":$productId,"quantity":$quantity}""" }
-        }]}"""
-        val request = post("/orders").contentType(MediaType.APPLICATION_JSON).content(body)
-        val response = mockMvc.perform(request).andReturn().response
-        assertThat(response.status).isEqualTo(201)
-        return JsonPath.read<Number>(response.contentAsString, "$.id").toLong()
-    }
-
     /** Every confirmation waits on a common start latch, then all run at once, each on its own thread. */
     private fun confirmSimultaneously(orderIds: List<Long>): List<Response> {
         val executor = Executors.newFixedThreadPool(orderIds.size)
@@ -114,7 +104,7 @@ class ConfirmOrderConcurrencyTest {
     fun `CA14 two simultaneous confirmations of an expired order are both refused and nothing is written`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 3)
+        val orderId = mockMvc.createOrder(customer, product to 3)
         val before = storedOrder(orderId)
         clock.setTo(Instant.parse("2026-12-15T10:20:00Z"))
 
@@ -145,7 +135,7 @@ class ConfirmOrderConcurrencyTest {
     fun `CTT-18 CA1 a confirmation waits for the one holding the order, then gets 409 INVALID_ORDER_STATUS`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 2)
+        val orderId = mockMvc.createOrder(customer, product to 2)
         val version = version(orderId)
         clock.setTo(Instant.parse("2026-12-15T10:05:00Z"))
 
@@ -175,7 +165,7 @@ class ConfirmOrderConcurrencyTest {
     fun `CTT-18 CA2 a confirmation waits for a transaction holding the order, then sees its new state`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 2)
+        val orderId = mockMvc.createOrder(customer, product to 2)
         val version = version(orderId)
         clock.setTo(Instant.parse("2026-12-15T10:05:00Z"))
 

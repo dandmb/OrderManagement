@@ -5,12 +5,6 @@ spring:
     username: ${POSTGRES_USER:order_management}
     password: ${POSTGRES_PASSWORD:order_management}
 
-springdoc:
-  api-docs:
-    enabled: true
-  swagger-ui:
-    enabled: true
-
 logging:
   level:
     com.carbookr.ordermanagement: DEBUG

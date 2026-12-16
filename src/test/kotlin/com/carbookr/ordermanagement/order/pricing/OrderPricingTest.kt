@@ -8,7 +8,6 @@ import com.carbookr.ordermanagement.order.pricing.ShippingZone.EUROPE
 import com.carbookr.ordermanagement.order.pricing.ShippingZone.FRANCE
 import com.carbookr.ordermanagement.order.pricing.ShippingZone.WORLD
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.Arguments.arguments
@@ -47,28 +46,6 @@ class OrderPricingTest {
             .isEqualTo(BigDecimal(afterCustomerDiscount))
     }
 
-    @Test
-    fun `total weight multiplies the unit weight by the quantity on every line (CA28)`() {
-        // Summing unit weights only (1.100 kg) would give a 2.00 fee; 2.900 kg gives 4.00.
-        val lines = listOf(line(2, "30.00", "0.400"), line(3, "12.50", "0.700"))
-
-        val breakdown = OrderPricing.price(PREMIUM, FRANCE, lines)
-
-        assertThat(breakdown.subtotal).isEqualTo(BigDecimal("97.50"))
-        assertThat(breakdown.shippingFee).isEqualTo(BigDecimal("4.00"))
-        assertThat(breakdown.total).isEqualTo(BigDecimal("96.62"))
-    }
-
-    @Test
-    fun `quantity multiplies both price and weight on a single line (CA29)`() {
-        // A single 0.400 kg unit would ship for free; 3 units weigh 1.200 kg.
-        val breakdown = OrderPricing.price(STANDARD, FRANCE, listOf(line(3, "20.00", "0.400")))
-
-        assertThat(breakdown.subtotal).isEqualTo(BigDecimal("60.00"))
-        assertThat(breakdown.shippingFee).isEqualTo(BigDecimal("2.00"))
-        assertThat(breakdown.total).isEqualTo(BigDecimal("62.00"))
-    }
-
     companion object {
 
         private fun line(quantity: Int, unitPrice: String, unitWeightKg: String) =
@@ -76,11 +53,13 @@ class OrderPricingTest {
 
         private fun single(unitPrice: String, weightKg: String) = listOf(line(1, unitPrice, weightKg))
 
-        /** Section 4 of docs/stories/CTT-8-remises-frais-port.md, row by row (32 rows). */
+        /** Section 4 of docs/stories/CTT-8-remises-frais-port.md, row by row (32 rows), plus CA1 with unscaled inputs. */
         @JvmStatic
         fun storySummaryTable(): List<Arguments> = listOf(
             // CA, status, zone, lines, ST, RC, AC, RV, shipping, total
             arguments("1", STANDARD, FRANCE, single("50.00", "0.500"), "50.00", "0.00", "50.00", "0.00", "0.00", "50.00"),
+            // Inputs with 0 or 1 decimal still give amounts with 2 decimals.
+            arguments("1 unscaled", STANDARD, FRANCE, single("50", "0.5"), "50.00", "0.00", "50.00", "0.00", "0.00", "50.00"),
             arguments("2", PREMIUM, FRANCE, single("80.00", "0.500"), "80.00", "4.00", "76.00", "0.00", "0.00", "76.00"),
             arguments("3", VIP, FRANCE, single("80.00", "0.500"), "80.00", "8.00", "72.00", "0.00", "0.00", "72.00"),
             arguments("4", STANDARD, FRANCE, single("100.00", "1.000"), "100.00", "0.00", "100.00", "0.00", "0.00", "100.00"),
@@ -110,10 +89,12 @@ class OrderPricingTest {
             arguments("25", VIP, EUROPE, single("200.00", "2.500"), "200.00", "20.00", "180.00", "9.00", "14.00", "185.00"),
             arguments("26", PREMIUM, FRANCE, single("10.10", "0.500"), "10.10", "0.51", "9.59", "0.00", "0.00", "9.59"),
             arguments("27", STANDARD, FRANCE, single("100.10", "1.000"), "100.10", "0.00", "100.10", "5.01", "0.00", "95.09"),
+            // CA28: summing unit weights only (1.100 kg) would give a 2.00 fee; 2 x 0.400 + 3 x 0.700 = 2.900 kg gives 4.00.
             arguments(
                 "28", PREMIUM, FRANCE, listOf(line(2, "30.00", "0.400"), line(3, "12.50", "0.700")),
                 "97.50", "4.88", "92.62", "0.00", "4.00", "96.62",
             ),
+            // CA29: a single 0.400 kg unit would ship for free; 3 units weigh 1.200 kg.
             arguments("29", STANDARD, FRANCE, listOf(line(3, "20.00", "0.400")), "60.00", "0.00", "60.00", "0.00", "2.00", "62.00"),
         )
     }

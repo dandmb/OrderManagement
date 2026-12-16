@@ -5,6 +5,10 @@ import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.SqlStatementRecorder
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
+import com.carbookr.ordermanagement.support.assertProblem
+import com.carbookr.ordermanagement.support.body
+import com.carbookr.ordermanagement.support.orderId
+import com.carbookr.ordermanagement.support.postOrderCreated
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -59,26 +63,13 @@ class CustomerOrdersApiTest {
     @AfterEach
     fun tearDown() = data.deleteCreated()
 
-    private fun postOrder(customerId: Long, vararg lines: Pair<Long, Int>): MvcTestResult {
-        val body = """{"customerId":$customerId,"shippingZone":"FRANCE","lines":[${
-            lines.joinToString(",") { (productId, quantity) -> """{"productId":$productId,"quantity":$quantity}""" }
-        }]}"""
-        val result = mockMvc.post().uri("/orders").contentType(MediaType.APPLICATION_JSON).content(body).exchange()
-        assertThat(result).hasStatus(HttpStatus.CREATED)
-        return result
-    }
-
     private fun postOrderAt(instant: String, customerId: Long, vararg lines: Pair<Long, Int>): Long {
         clock.setTo(Instant.parse(instant))
-        return postOrder(customerId, *lines).orderId()
+        return mockMvc.postOrderCreated(customerId, *lines).orderId()
     }
 
     private fun listOrders(customerId: Any, query: String = ""): MvcTestResult =
         mockMvc.get().uri("/customers/$customerId/orders$query").exchange()
-
-    private fun MvcTestResult.body(): String = response.contentAsString
-
-    private fun MvcTestResult.orderId(): Long = JsonPath.read<Number>(body(), "$.id").toLong()
 
     private fun MvcTestResult.contentIds(): List<Long> =
         JsonPath.read<List<Number>>(body(), "$.content[*].id").map { it.toLong() }
@@ -151,7 +142,7 @@ class CustomerOrdersApiTest {
         val customerK = data.createCustomer("STANDARD")
         val customerL = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        postOrder(customerL, product to 1)
+        mockMvc.postOrderCreated(customerL, product to 1)
 
         val result = listOrders(customerK)
 
@@ -166,7 +157,7 @@ class CustomerOrdersApiTest {
         val customer = data.createCustomer("PREMIUM")
         val productA = data.createProduct("40.00", "0.500", stock = 10)
         val productB = data.createProduct("25.00", "0.300", stock = 5)
-        val created = postOrder(customer, productB to 1, productA to 2)
+        val created = mockMvc.postOrderCreated(customer, productB to 1, productA to 2)
         val single = mockMvc.get().uri(checkNotNull(created.response.getHeader("Location"))).exchange()
 
         val result = listOrders(customer)
@@ -188,8 +179,8 @@ class CustomerOrdersApiTest {
         val customerK = data.createCustomer("STANDARD")
         val customerL = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val oK = postOrder(customerK, product to 1).orderId()
-        postOrder(customerL, product to 1)
+        val oK = mockMvc.postOrderCreated(customerK, product to 1).orderId()
+        mockMvc.postOrderCreated(customerL, product to 1)
 
         val ofK = listOrders(customerK, "?id=$customerL")
         val unknown = listOrders(customerK + 1_000_000, "?id=$customerL")
@@ -300,16 +291,6 @@ class CustomerOrdersApiTest {
 
     // --- Errors ---------------------------------------------------------------------------------------------------
 
-    private fun assertProblem(result: MvcTestResult, status: HttpStatus, code: String) {
-        assertThat(result).hasStatus(status)
-        assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(status.value())
-        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo(code)
-        assertThat(result).bodyJson().extractingPath("$.title").asString().isNotBlank()
-        assertThat(result).bodyJson().extractingPath("$.detail").asString().isNotBlank()
-        assertThat(result.body()).doesNotContain("Exception", "com.carbookr", "org.springframework", "java.lang", "SQL", "trace")
-    }
-
     private fun MvcTestResult.errors(): List<Pair<String, String>> =
         JsonPath.read<List<Map<String, String>>>(body(), "$.errors[*]").map { it.getValue("field") to it.getValue("message") }
 
@@ -317,7 +298,7 @@ class CustomerOrdersApiTest {
     fun `an unknown customer is a 404 CUSTOMER_NOT_FOUND naming the customer, whatever the page`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 5)
-        postOrder(customer, product to 1)
+        mockMvc.postOrderCreated(customer, product to 1)
 
         for (unknownId in listOf(Long.MAX_VALUE, customer + 1_000_000)) {
             for (query in listOf("", "?page=0&size=5", "?page=3")) {
@@ -437,8 +418,8 @@ class CustomerOrdersApiTest {
         val p3 = data.createProduct("10.00", "0.100", stock = 100)
         val customerK = data.createCustomer("STANDARD")
         val customerL = data.createCustomer("STANDARD")
-        postOrder(customerK, p1 to 1)
-        repeat(12) { postOrder(customerL, p1 to 1, p2 to 1, p3 to 1) }
+        mockMvc.postOrderCreated(customerK, p1 to 1)
+        repeat(12) { mockMvc.postOrderCreated(customerL, p1 to 1, p2 to 1, p3 to 1) }
 
         SqlStatementRecorder.clear()
         val ofK = listOrders(customerK)
