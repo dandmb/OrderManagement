@@ -22,6 +22,15 @@ interface ProductRepository : JpaRepository<Product, Long> {
     )
     fun decrementStock(@Param("productId") productId: Long, @Param("quantity") quantity: Int): Int
 
+    /**
+     * Atomic increment (A5, C16-L5): computed by the database on the committed value, never lost to a concurrent write.
+     * No automatic flush: the caller flushes its own changes first (e.g. the cancelled order), so that the order is
+     * always locked before the products (C16-L7).
+     */
+    @Modifying
+    @Query("update Product p set p.stockQuantity = p.stockQuantity + :quantity where p.id = :productId")
+    fun incrementStock(@Param("productId") productId: Long, @Param("quantity") quantity: Int)
+
     /** Current stock read from the database (bypasses entities possibly cached in the persistence context). */
     @Query("select p.stockQuantity from Product p where p.id = :productId")
     fun findStockQuantity(@Param("productId") productId: Long): Int?

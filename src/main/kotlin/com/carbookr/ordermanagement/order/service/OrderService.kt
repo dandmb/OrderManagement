@@ -91,4 +91,19 @@ class OrderService(
         order.confirm(Instant.now(clock))
         return OrderResponse.from(order)
     }
+
+    /**
+     * Cancels a PENDING or CONFIRMED order within 24 hours and gives its stock back in the same transaction (C16).
+     * A refusal is thrown by [Order.cancel] before any change, so nothing is written; a concurrent modification fails
+     * the versioned update of the order, flushed before the release, so the stock is never touched (L7).
+     */
+    @Transactional
+    fun cancelOrder(orderId: Long): OrderResponse {
+        val order = orderRepository.findWithLinesById(orderId) ?: throw OrderNotFoundException(orderId)
+        order.cancel(Instant.now(clock))
+        // Lock the order before the products (L7): a version conflict fails here, before the stock is touched.
+        orderRepository.flush()
+        stockService.release(order.lines.associate { it.productId to it.quantity })
+        return OrderResponse.from(order)
+    }
 }

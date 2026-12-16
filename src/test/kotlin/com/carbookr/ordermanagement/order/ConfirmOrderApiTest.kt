@@ -225,6 +225,8 @@ class ConfirmOrderApiTest {
         val orderId = createOrder(customer, product to 2)
         data.cancelOrderAndReleaseStock(orderId, "RESERVATION_EXPIRED")
         val before = getOrder(orderId).body()
+        // C16b: a cancelled order has no deadline any more, the message derives it from the creation.
+        assertThat(before).contains("\"reservationExpiresAt\":null")
         at("2026-12-15T10:30:00Z")
 
         val result = confirm(orderId)
@@ -259,24 +261,7 @@ class ConfirmOrderApiTest {
         assertThat(data.stockOf(product)).isEqualTo(9)
     }
 
-    @ParameterizedTest(name = "confirmed at {0}")
-    @ValueSource(strings = ["2026-12-15T10:05:00Z", "2026-12-15T10:30:00Z"])
-    fun `CA8 an order cancelled by its customer is a 409 INVALID_ORDER_STATUS, even after 15 minutes`(now: String) {
-        val customer = data.createCustomer("STANDARD")
-        val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 1)
-        data.cancelOrderAndReleaseStock(orderId, "CUSTOMER_REQUEST")
-        val before = getOrder(orderId).body()
-        at(now)
-
-        val result = confirm(orderId)
-
-        assertProblem(result, HttpStatus.CONFLICT, "INVALID_ORDER_STATUS")
-        assertThat(result.json("$.currentStatus")).isEqualTo("CANCELLED")
-        assertThat(result.json("$.detail")).isEqualTo("Order $orderId is CANCELLED: only a PENDING order can be confirmed.")
-        assertThat(data.stockOf(product)).isEqualTo(10)
-        assertThat(getOrder(orderId).body()).isEqualTo(before).contains("\"cancellationReason\":\"CUSTOMER_REQUEST\"")
-    }
+    // CA8 (confirming an order cancelled by its customer) is covered by CA7 of CancelOrderApiTest (CTT-11).
 
     // --- URL errors (C13) ----------------------------------------------------------------------------------------
 

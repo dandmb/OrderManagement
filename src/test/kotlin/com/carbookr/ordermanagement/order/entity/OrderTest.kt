@@ -1,6 +1,7 @@
 package com.carbookr.ordermanagement.order.entity
 
 import com.carbookr.ordermanagement.customer.CustomerStatus
+import com.carbookr.ordermanagement.order.exception.CancellationWindowExpiredException
 import com.carbookr.ordermanagement.order.exception.InvalidOrderStatusException
 import com.carbookr.ordermanagement.order.exception.ReservationExpiredException
 import com.carbookr.ordermanagement.order.pricing.PriceBreakdown
@@ -154,6 +155,119 @@ class OrderTest {
             .extracting { (it as InvalidOrderStatusException).properties }
             .isEqualTo(mapOf("orderId" to 7L, "currentStatus" to "CONFIRMED"))
         assertThat(order.status).isEqualTo(OrderStatus.CONFIRMED)
+        assertThat(order.reservationExpiresAt).isNull()
+    }
+
+    /** Cancelled as expired, as the expiry job (CTT-17) will do: deadline cleared (C16b). Not reachable via the domain yet. */
+    private fun cancelledAsExpired(order: Order): Order {
+        fun set(field: String, value: Any?) =
+            Order::class.java.getDeclaredField(field).apply { isAccessible = true }.set(order, value)
+        set("status", OrderStatus.CANCELLED)
+        set("cancellationReason", CancellationReason.RESERVATION_EXPIRED)
+        set("reservationExpiresAt", null)
+        return order
+    }
+
+    @ParameterizedTest(name = "confirmed at {0}")
+    @CsvSource("2026-12-15T10:05:00Z", "2026-12-15T10:30:00Z")
+    fun `confirming an order cancelled as expired is refused as expired, the deadline computed from the creation`(now: String) {
+        val order = cancelledAsExpired(saved(create(at = Instant.parse("2026-12-15T10:00:00.123456Z"))))
+
+        assertThatThrownBy { order.confirm(Instant.parse(now)) }
+            .isInstanceOf(ReservationExpiredException::class.java)
+            .hasMessage("Order 7 can no longer be confirmed: its stock reservation expired at 2026-12-15T10:15:00.123456Z.")
+        assertThat(order.status).isEqualTo(OrderStatus.CANCELLED)
+        assertThat(order.cancellationReason).isEqualTo(CancellationReason.RESERVATION_EXPIRED)
+        assertThat(order.reservationExpiresAt).isNull()
+    }
+
+    @Test
+    fun `confirming an order cancelled by its customer is refused with its current status`() {
+        val order = saved(create())
+        order.cancel(Instant.parse("2026-12-15T10:05:00Z"))
+
+        assertThatThrownBy { order.confirm(Instant.parse("2026-12-15T10:06:00Z")) }
+            .isInstanceOf(InvalidOrderStatusException::class.java)
+            .hasMessage("Order 7 is CANCELLED: only a PENDING order can be confirmed.")
+    }
+
+    // --- Cancellation (C16, C16b) -----------------------------------------------------------------------------------
+
+    @ParameterizedTest(name = "created {0}, confirmed: {1}, cancelled {2}")
+    @CsvSource(
+        "2026-12-15T10:00:00Z,           false, 2026-12-15T10:05:00Z",
+        // L4: reservation expired but not processed by the job, the window is still open.
+        "2026-12-15T10:00:00Z,           false, 2026-12-15T10:20:00Z",
+        "2026-12-15T10:00:00Z,           false, 2026-12-16T09:59:59.999999Z",
+        "2026-12-15T10:00:00Z,           true,  2026-12-15T10:30:00Z",
+        "2026-12-15T10:00:00Z,           true,  2026-12-16T09:59:59.999999999Z",
+        // L2: judged on the stored creation instant (10:00:00.123456), not on its nanoseconds.
+        "2026-12-15T10:00:00.123456789Z, false, 2026-12-16T10:00:00.123455999Z",
+    )
+    fun `a pending or confirmed order cancelled within 24 hours is cancelled by its customer and loses its deadline`(
+        createdAt: String,
+        confirmed: Boolean,
+        cancelledAt: String,
+    ) {
+        val order = saved(create(at = Instant.parse(createdAt)))
+        if (confirmed) order.confirm(Instant.parse(createdAt).plusSeconds(60))
+
+        order.cancel(Instant.parse(cancelledAt))
+
+        assertThat(order.status).isEqualTo(OrderStatus.CANCELLED)
+        assertThat(order.cancellationReason).isEqualTo(CancellationReason.CUSTOMER_REQUEST)
+        assertThat(order.reservationExpiresAt).isNull()
+    }
+
+    @ParameterizedTest(name = "created {0}, confirmed: {1}, cancelled {2}")
+    @CsvSource(
+        // Exactly 24 hours: refused (A10).
+        "2026-12-15T10:00:00Z,           false, 2026-12-16T10:00:00Z,           2026-12-16T10:00:00Z",
+        "2026-12-15T10:00:00Z,           true,  2026-12-16T10:00:00Z,           2026-12-16T10:00:00Z",
+        "2026-12-15T10:00:00Z,           false, 2026-12-16T10:00:00.000001Z,    2026-12-16T10:00:00Z",
+        "2026-12-15T10:00:00Z,           true,  2026-12-20T08:00:00Z,           2026-12-16T10:00:00Z",
+        "2026-12-15T10:00:00.123456789Z, false, 2026-12-16T10:00:00.123456500Z, 2026-12-16T10:00:00.123456Z",
+    )
+    fun `a cancellation at or after 24 hours is refused and leaves the order unchanged`(
+        createdAt: String,
+        confirmed: Boolean,
+        cancelledAt: String,
+        windowEnd: String,
+    ) {
+        val order = saved(create(at = Instant.parse(createdAt)))
+        if (confirmed) order.confirm(Instant.parse(createdAt).plusSeconds(60))
+        val statusBefore = order.status
+        val deadlineBefore = order.reservationExpiresAt
+
+        assertThatThrownBy { order.cancel(Instant.parse(cancelledAt)) }
+            .isInstanceOf(CancellationWindowExpiredException::class.java)
+            .hasMessage("Order 7 can no longer be cancelled: the 24-hour cancellation window ended at $windowEnd.")
+            .extracting { (it as CancellationWindowExpiredException).properties }
+            .isEqualTo(mapOf("orderId" to 7L))
+        assertThat(order.status).isEqualTo(statusBefore)
+        assertThat(order.cancellationReason).isNull()
+        assertThat(order.reservationExpiresAt).isEqualTo(deadlineBefore)
+    }
+
+    @ParameterizedTest(name = "expired by the job: {0}, cancelled again at {1}")
+    @CsvSource(
+        "false, 2026-12-15T10:30:00Z",
+        "false, 2026-12-16T10:00:00Z",
+        "true,  2026-12-15T10:30:00Z",
+        "true,  2026-12-16T10:00:00Z",
+    )
+    fun `cancelling a cancelled order is refused with its status before the window is checked`(expiredByJob: Boolean, now: String) {
+        val order = saved(create())
+        if (expiredByJob) cancelledAsExpired(order) else order.cancel(Instant.parse("2026-12-15T10:05:00Z"))
+        val reasonBefore = order.cancellationReason
+
+        assertThatThrownBy { order.cancel(Instant.parse(now)) }
+            .isInstanceOf(InvalidOrderStatusException::class.java)
+            .hasMessage("Order 7 is CANCELLED: only a PENDING or CONFIRMED order can be cancelled.")
+            .extracting { (it as InvalidOrderStatusException).properties }
+            .isEqualTo(mapOf("orderId" to 7L, "currentStatus" to "CANCELLED"))
+        assertThat(order.status).isEqualTo(OrderStatus.CANCELLED)
+        assertThat(order.cancellationReason).isEqualTo(reasonBefore)
         assertThat(order.reservationExpiresAt).isNull()
     }
 

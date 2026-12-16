@@ -527,6 +527,170 @@
           }
         }
       ]
+    },
+    {
+      "name": "CTT-11 - Annulation",
+      "description": "Prérequis : lancer d'abord « 201 - Création réussie » (dossier CTT-9), qui enregistre la variable `orderId`. Une commande `PENDING` ou `CONFIRMED` reste annulable pendant 24 h : le dossier se joue donc aussi bien juste après la création qu'après le dossier CTT-10 (qui confirme `orderId`). La requête 200 annule cette commande et rend son stock : la relancer donne ensuite le 409 `INVALID_ORDER_STATUS`.\n\nFenêtre de 24 h (non rejouée, il faudrait attendre 24 h) : à partir de `createdAt` + 24 h (24 h pile compris), l'annulation d'une commande `PENDING` ou `CONFIRMED` renvoie 409 `CANCELLATION_WINDOW_EXPIRED` (propriété `orderId`, `detail` « Order {id} can no longer be cancelled: the 24-hour cancellation window ended at {createdAt+24h}. ») et rien n'est écrit. Une commande déjà annulée renvoie toujours 409 `INVALID_ORDER_STATUS`, même au-delà de 24 h (le statut est vérifié avant la fenêtre).",
+      "item": [
+        {
+          "name": "200 - Annulation par le client",
+          "description": "Cas nominal sur la commande `orderId` (`PENDING`, ou `CONFIRMED` si le dossier CTT-10 a été joué) : le stock réservé est rendu immédiatement au catalogue.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Order is CANCELLED by its customer, without reservation deadline', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(String(body.id)).to.eql(String(pm.collectionVariables.get('orderId')));",
+                  "  pm.expect(body.status).to.eql('CANCELLED');",
+                  "  pm.expect(body.cancellationReason).to.eql('CUSTOMER_REQUEST');",
+                  "  pm.expect(body).to.have.property('reservationExpiresAt', null);",
+                  "  pm.expect(body.amount).to.have.all.keys('subtotal', 'customerDiscount', 'volumeDiscount', 'shippingFee', 'total');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}/cancel"
+          }
+        },
+        {
+          "name": "409 - Commande déjà annulée",
+          "description": "Relance de l'annulation sur la commande annulée par la requête précédente : rien n'est écrit, le stock n'est pas rendu une seconde fois.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 INVALID_ORDER_STATUS', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('INVALID_ORDER_STATUS');",
+                  "  pm.expect(String(body.orderId)).to.eql(String(pm.collectionVariables.get('orderId')));",
+                  "  pm.expect(body.currentStatus).to.eql('CANCELLED');",
+                  "  pm.expect(body.detail).to.eql('Order ' + pm.collectionVariables.get('orderId') + ' is CANCELLED: only a PENDING or CONFIRMED order can be cancelled.');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}/cancel"
+          }
+        },
+        {
+          "name": "409 - Confirmation d'une commande annulée",
+          "description": "Une commande annulée par son client ne peut plus être confirmée.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 INVALID_ORDER_STATUS', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('INVALID_ORDER_STATUS');",
+                  "  pm.expect(body.currentStatus).to.eql('CANCELLED');",
+                  "  pm.expect(body.detail).to.eql('Order ' + pm.collectionVariables.get('orderId') + ' is CANCELLED: only a PENDING order can be confirmed.');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}/confirm"
+          }
+        },
+        {
+          "name": "404 - Commande inexistante",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 ORDER_NOT_FOUND', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('ORDER_NOT_FOUND');",
+                  "  pm.expect(body).to.have.property('orderId');",
+                  "  pm.expect(body.detail).to.include('9223372036854775807');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/orders/9223372036854775807/cancel"
+          }
+        },
+        {
+          "name": "400 - Identifiant non numérique",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 VALIDATION_ERROR', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('VALIDATION_ERROR');",
+                  "  pm.expect(body.errors.map(e => e.field)).to.eql(['id']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/orders/abc/cancel"
+          }
+        },
+        {
+          "name": "405 - Méthode non supportée (GET)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('405 METHOD_NOT_ALLOWED', () => {",
+                  "  pm.response.to.have.status(405);",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.eql('METHOD_NOT_ALLOWED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/orders/{{orderId}}/cancel"
+          }
+        }
+      ]
     }
   ]
 }

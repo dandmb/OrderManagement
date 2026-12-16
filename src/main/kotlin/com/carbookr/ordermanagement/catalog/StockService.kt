@@ -5,7 +5,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 
-/** Public API of the catalog module: product lookup and stock reservation. */
+/** Public API of the catalog module: product lookup, stock reservation and release. */
 @Service
 @Transactional(readOnly = true)
 class StockService(private val productRepository: ProductRepository) {
@@ -27,5 +27,15 @@ class StockService(private val productRepository: ProductRepository) {
             val available = productRepository.findStockQuantity(productId) ?: 0
             throw InsufficientStockException(productId, quantity, available)
         }
+    }
+
+    /**
+     * Gives back the reserved [quantities] (product id -> quantity) by atomic increments, within the caller's
+     * transaction (C16-L5): rolled back with it. Products are updated by ascending id, like the reservation (C6),
+     * so that concurrent transactions lock them in the same order.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun release(quantities: Map<Long, Int>) {
+        quantities.toSortedMap().forEach { (productId, quantity) -> productRepository.incrementStock(productId, quantity) }
     }
 }
