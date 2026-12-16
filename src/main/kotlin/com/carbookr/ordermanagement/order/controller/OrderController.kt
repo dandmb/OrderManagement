@@ -20,7 +20,7 @@ class OrderController(private val orderService: OrderService) {
 
     @PostMapping
     fun createOrder(@Valid @RequestBody request: CreateOrderRequest): ResponseEntity<OrderResponse> {
-        val order = orderService.createOrder(request.toNewOrder())
+        val order = orderService.createOrder(request)
         val location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(order.id).toUri()
         return ResponseEntity.created(location).body(order)
     }

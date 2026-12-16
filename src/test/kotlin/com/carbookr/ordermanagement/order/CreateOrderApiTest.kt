@@ -11,6 +11,7 @@ import com.carbookr.ordermanagement.support.orderJson
 import com.carbookr.ordermanagement.support.postOrder
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -22,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
@@ -338,17 +340,43 @@ class CreateOrderApiTest {
         assertThat(data.orderCountOf(customer)).isZero()
     }
 
-    @Test
-    fun `a product appearing twice is refused and the detail names it`() {
+    /** Lines are given as (product index, quantity); the duplicated products are given by index. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("duplicateProducts")
+    fun `a product appearing more than once is refused, the detail names it, nothing is created nor reserved`(
+        case: String,
+        lines: List<Pair<Int, Int>>,
+        duplicated: List<Int>,
+    ) {
         val customer = data.createCustomer("STANDARD")
-        val product = data.createProduct("10.00", "0.100", stock = 10)
+        val products = List(3) { data.createProduct("10.00", "0.100", stock = 10) }
 
-        val result = mockMvc.postOrder(orderJson(customer, product to 1, product to 2))
+        val result = mockMvc.postOrder(orderJson(customer, *lines.map { (index, quantity) -> products[index] to quantity }.toTypedArray()))
 
         assertValidationError(result, "lines")
-        assertThat(result).bodyJson().extractingPath("$.detail").asString().contains("$product")
-        assertThat(data.stockOf(product)).isEqualTo(10)
+        assertThat(result).bodyJson().extractingPath("$.detail").asString()
+            .contains(duplicated.map { "${products[it]}" })
         assertThat(data.orderCountOf(customer)).isZero()
+        assertThat(products.map(data::stockOf)).containsOnly(10)
+    }
+
+    @Test
+    fun `the database refuses a second line for the same product in the same order`() {
+        val customer = data.createCustomer("STANDARD")
+        val product = data.createProduct("10.00", "0.100", stock = 10)
+        val orderId = mockMvc.postOrder(orderJson(customer, product to 1)).orderId()
+
+        assertThatThrownBy {
+            jdbc.sql(
+                """
+                INSERT INTO order_line (order_id, product_id, quantity, unit_price, unit_weight_kg, line_amount)
+                VALUES (:orderId, :productId, 2, 10.00, 0.100, 20.00)
+                """,
+            ).param("orderId", orderId).param("productId", product).update()
+        }
+            .isInstanceOf(DataIntegrityViolationException::class.java)
+            .hasMessageContaining("uq_order_line_order_id_product_id")
+        assertThat(data.orderLineRows(orderId)).hasSize(1)
     }
 
     @Test
@@ -376,9 +404,29 @@ class CreateOrderApiTest {
         assertValidationError(result, "lines")
     }
 
+    @Test
+    fun `an invalid request takes precedence over an unknown product`() {
+        val customer = data.createCustomer("STANDARD")
+        val product = data.createProduct("10.00", "0.100", stock = 1)
+
+        val result = mockMvc.postOrder(orderJson(customer, product to 0, product + 1_000_000 to 1))
+
+        assertValidationError(result, "lines[0].quantity")
+        assertThat(data.stockOf(product)).isEqualTo(1)
+    }
+
     companion object {
 
         private const val LINE = """{"productId":{A},"quantity":1}"""
+
+        @JvmStatic
+        fun duplicateProducts(): List<Arguments> = listOf(
+            arguments("adjacent duplicate (A, A)", listOf(0 to 1, 0 to 2), listOf(0)),
+            arguments("non adjacent duplicate (A, B, A)", listOf(0 to 1, 1 to 1, 0 to 1), listOf(0)),
+            arguments("two products each twice (A, B, A, B)", listOf(0 to 1, 1 to 1, 0 to 1, 1 to 1), listOf(0, 1)),
+            arguments("same product three times (A, A, A)", listOf(0 to 1, 0 to 1, 0 to 1), listOf(0)),
+            arguments("duplicate with different quantities (A x2, B, A x5)", listOf(0 to 2, 1 to 1, 0 to 5), listOf(0)),
+        )
 
         @JvmStatic
         fun invalidBodies(): List<Arguments> = listOf(
@@ -394,10 +442,13 @@ class CreateOrderApiTest {
             arguments("null line", """{"customerId":{K},"shippingZone":"FRANCE","lines":[null]}""", "lines[0]"),
             arguments("customerId as a string", """{"customerId":"{K}","shippingZone":"FRANCE","lines":[$LINE]}""", "customerId"),
             arguments("productId absent", """{"customerId":{K},"shippingZone":"FRANCE","lines":[{"quantity":1}]}""", "lines[0].productId"),
+            arguments("productId negative", """{"customerId":{K},"shippingZone":"FRANCE","lines":[{"productId":-3,"quantity":1}]}""", "lines[0].productId"),
             arguments("productId 0", """{"customerId":{K},"shippingZone":"FRANCE","lines":[{"productId":0,"quantity":1}]}""", "lines[0].productId"),
             arguments("customerId absent", """{"shippingZone":"FRANCE","lines":[$LINE]}""", "customerId"),
             arguments("customerId null", """{"customerId":null,"shippingZone":"FRANCE","lines":[$LINE]}""", "customerId"),
             arguments("customerId negative", """{"customerId":-3,"shippingZone":"FRANCE","lines":[$LINE]}""", "customerId"),
+            arguments("customerId 0", """{"customerId":0,"shippingZone":"FRANCE","lines":[$LINE]}""", "customerId"),
+            arguments("customerId decimal", """{"customerId":1.5,"shippingZone":"FRANCE","lines":[$LINE]}""", "customerId"),
             arguments("customerId not a number", """{"customerId":"abc","shippingZone":"FRANCE","lines":[$LINE]}""", "customerId"),
             arguments("zone absent", """{"customerId":{K},"lines":[$LINE]}""", "shippingZone"),
             arguments("zone null", """{"customerId":{K},"shippingZone":null,"lines":[$LINE]}""", "shippingZone"),

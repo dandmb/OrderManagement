@@ -2,6 +2,7 @@ package com.carbookr.ordermanagement.order.service
 
 import com.carbookr.ordermanagement.catalog.StockService
 import com.carbookr.ordermanagement.customer.CustomerService
+import com.carbookr.ordermanagement.order.dto.CreateOrderRequest
 import com.carbookr.ordermanagement.order.dto.OrderPageResponse
 import com.carbookr.ordermanagement.order.dto.OrderResponse
 import com.carbookr.ordermanagement.order.entity.Order
@@ -26,29 +27,29 @@ class OrderService(
     private val clock: Clock,
 ) {
 
-    /**
-     * Creates a PENDING order and reserves its stock, all in one transaction (C6): any failure leaves no trace.
-     * Checks follow the error priority of C11: unknown customer, then unknown product (422), then stock (409).
-     */
+    /** Creates a PENDING order and reserves its stock in one transaction: any refusal leaves no order and no reservation. */
     @Transactional
-    fun createOrder(newOrder: NewOrder): OrderResponse {
-        val customer = customerService.findCustomer(newOrder.customerId)
-            ?: throw UnknownCustomerException(newOrder.customerId)
-        val productIds = newOrder.lines.map { it.productId }
-        val products = stockService.findProducts(productIds).associateBy { it.id }
-        productIds.sorted().firstOrNull { it !in products }?.let { throw UnknownProductException(it) }
+    fun createOrder(request: CreateOrderRequest): OrderResponse {
+        // Validated by Bean Validation (C11): no field can be null here.
+        val customerId = checkNotNull(request.customerId)
+        val shippingZone = checkNotNull(request.shippingZone)
+        val quantities = checkNotNull(request.lines)
+            .associate { checkNotNull(it.productId) to checkNotNull(it.quantity) }
+        val customerStatus = customerService.findStatus(customerId) ?: throw UnknownCustomerException(customerId)
+        val products = stockService.findProducts(quantities.keys).associateBy { it.id }
+        (quantities.keys - products.keys).minOrNull()?.let { throw UnknownProductException(it) }
 
         val order = Order.create(
-            customerId = customer.id,
-            customerStatus = customer.status,
-            shippingZone = newOrder.shippingZone,
-            lines = newOrder.lines.map {
-                val product = products.getValue(it.productId)
-                OrderLine(it.productId, it.quantity, product.unitPrice, product.unitWeightKg)
+            customerId = customerId,
+            customerStatus = customerStatus,
+            shippingZone = shippingZone,
+            lines = quantities.map { (productId, quantity) ->
+                val product = products.getValue(productId)
+                OrderLine(productId, quantity, product.unitPrice, product.unitWeightKg)
             },
             now = Instant.now(clock),
         )
-        order.lines.forEach { stockService.reserve(it.productId, it.quantity) }
+        stockService.reserve(order.lines.associate { it.productId to it.quantity })
 
         return OrderResponse.from(orderRepository.save(order))
     }
@@ -68,7 +69,7 @@ class OrderService(
     // Count and page must read the same PostgreSQL snapshot: READ COMMITTED takes one per statement.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun listCustomerOrders(customerId: Long, page: Int, size: Int): OrderPageResponse {
-        if (customerService.findCustomer(customerId) == null) throw CustomerNotFoundException(customerId)
+        if (customerService.findStatus(customerId) == null) throw CustomerNotFoundException(customerId)
         val totalElements = orderRepository.countByCustomerId(customerId)
         val pageRequest = PageRequest.of(page, size)
         val content = if (pageRequest.offset >= totalElements) {
