@@ -30,6 +30,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
+import java.net.URI
 import java.time.Instant
 
 /** `POST /orders/{id}/confirm` (CTT-10, C15): criteria CA1 to CA12 of the story. */
@@ -252,6 +253,23 @@ class ConfirmOrderApiTest {
         assertProblem(result, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR")
         assertThat(JsonPath.read<List<String>>(result.body(), "$.errors[*].field")).containsExactly("id")
         assertThat(JsonPath.read<List<String>>(result.body(), "$.errors[*].message")).containsExactly(message)
+        assertThat(getOrder(orderId).json("$.status")).isEqualTo("PENDING")
+        assertThat(data.stockOf(product)).isEqualTo(9)
+    }
+
+    // Spring would convert these notations to a Long (decimal, hexadecimal, trimmed): read strictly as in C14 instead.
+    @ParameterizedTest(name = "/orders/{0}<order id in base {1}>/confirm")
+    @CsvSource("0x, 16", "%23, 16", "%20, 10")
+    fun `an order id in hexadecimal or with a space is a 400 must be an integer, the order being unchanged`(prefix: String, radix: Int) {
+        val customer = data.createCustomer("STANDARD")
+        val product = data.createProduct("10.00", "0.100", stock = 10)
+        val orderId = mockMvc.createOrder(customer, product to 1)
+
+        val result = mockMvc.post().uri(URI.create("/orders/$prefix${orderId.toString(radix)}/confirm")).exchange()
+
+        assertProblem(result, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR")
+        assertThat(JsonPath.read<List<String>>(result.body(), "$.errors[*].field")).containsExactly("id")
+        assertThat(JsonPath.read<List<String>>(result.body(), "$.errors[*].message")).containsExactly("must be an integer")
         assertThat(getOrder(orderId).json("$.status")).isEqualTo("PENDING")
         assertThat(data.stockOf(product)).isEqualTo(9)
     }

@@ -4,6 +4,9 @@ spring:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:order_management}
     username: ${POSTGRES_USER:order_management}
     password: ${POSTGRES_PASSWORD:order_management}
+  flyway:
+    # Demonstration customers and products (V2), never applied in prod.
+    locations: classpath:db/migration,classpath:db/dev
 
 logging:
   level:
