@@ -106,6 +106,8 @@ Périmètre : un job planifié (toutes les 60 s) qui annule les commandes expir�
 - Then les 10 commandes sont `CANCELLED` / `RESERVATION_EXPIRED`, chacune avec sa `version` augmentée **une seule fois** ; stock A = **20** (jamais 40) ; aucune exception, aucune erreur journalisée.
 - Calcul : 20 − 10 × 2 = 0 à la création ; 0 + 10 × 2 = **20** après les deux passages.
 
+> **CA8 remplacé par CTT-18 (C19) et CA9 remplacé par CTT-19 (C20)** : confirmation et annulation verrouillent la commande dès sa lecture ; un seul résultat par cas, sans `CONCURRENT_MODIFICATION`.
+
 **CA8 — Job contre confirmation : un seul gagnant, stock cohérent, pas d'interblocage**
 - Given l'horloge à **10:00:00Z** ; un client K STANDARD ; un produit A (prix 10,00 ; poids 0,100 kg ; stock 10) ; une commande FRANCE `[ { idA, 2 } ]` (stock **8**, échéance `10:15:00Z`) ; deux transactions entrelacées de façon déterministe (comme CA8 de CTT-11)
 - When

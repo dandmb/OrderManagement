@@ -1,7 +1,6 @@
 package com.carbookr.ordermanagement.order
 
 import com.carbookr.ordermanagement.order.entity.OrderStatus
-import com.carbookr.ordermanagement.order.repository.OrderRepository
 import com.carbookr.ordermanagement.order.service.OrderService
 import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
@@ -51,9 +50,6 @@ class ConfirmOrderConcurrencyTest {
 
     @Autowired
     private lateinit var orderService: OrderService
-
-    @Autowired
-    private lateinit var orderRepository: OrderRepository
 
     @Autowired
     private lateinit var transactionTemplate: TransactionTemplate
@@ -155,8 +151,7 @@ class ConfirmOrderConcurrencyTest {
 
         lateinit var second: Future<Response>
         val first = transactionTemplate.execute {
-            val confirmed = orderService.confirmOrder(orderId)
-            orderRepository.flush() // C1 has done all its work, it is only waiting for its commit
+            val confirmed = orderService.confirmOrder(orderId) // nothing flushed: the order is locked by its read
             second = confirmOnAnotherThread(orderId)
             assertBlocked(second)
             confirmed

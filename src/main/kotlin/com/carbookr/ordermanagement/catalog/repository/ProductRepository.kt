@@ -24,8 +24,7 @@ interface ProductRepository : JpaRepository<Product, Long> {
 
     /**
      * Atomic increment (A5, C16-L5): computed by the database on the committed value, never lost to a concurrent write.
-     * No automatic flush: the caller flushes its own changes first (e.g. the cancelled order), so that the order is
-     * always locked before the products (C16-L7).
+     * No automatic flush needed: the order is already locked by its read (C18, C20).
      */
     @Modifying
     @Query("update Product p set p.stockQuantity = p.stockQuantity + :quantity where p.id = :productId")

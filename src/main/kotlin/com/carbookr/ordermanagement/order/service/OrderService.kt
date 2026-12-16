@@ -96,15 +96,14 @@ class OrderService(
 
     /**
      * Cancels a PENDING or CONFIRMED order within 24 hours and gives its stock back in the same transaction (C16).
-     * A refusal is thrown by [Order.cancel] before any change, so nothing is written; a concurrent modification fails
-     * the versioned update of the order, flushed before the release, so the stock is never touched (L7).
+     * The order is locked by its read (C18, C20): a concurrent cancellation, confirmation or expiry waits, then reads
+     * the new state and gets the exact refusal, so the stock is given back once. A refusal is thrown by [Order.cancel]
+     * before any change, so nothing is written. The lines are loaded lazily afterwards: 3 + n statements (C20-W1).
      */
     @Transactional
     fun cancelOrder(orderId: Long): OrderResponse {
-        val order = orderRepository.findWithLinesById(orderId) ?: throw OrderNotFoundException(orderId)
+        val order = orderRepository.findForUpdateById(orderId) ?: throw OrderNotFoundException(orderId)
         order.cancel(Instant.now(clock))
-        // Lock the order before the products (L7): a version conflict fails here, before the stock is touched.
-        orderRepository.flush()
         stockService.release(order.lines.associate { it.productId to it.quantity })
         return OrderResponse.from(order)
     }
