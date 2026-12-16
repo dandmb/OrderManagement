@@ -82,12 +82,14 @@ class OrderService(
     }
 
     /**
-     * Confirms a PENDING order within its 15 minutes (C15, C15b). A refusal is thrown by [Order.confirm] before any
-     * change, so nothing is written; a concurrent modification fails the versioned update at commit (K7).
+     * Confirms a PENDING order within its 15 minutes (C15, C15b). The order is locked by its read (C18, C19): a
+     * concurrent confirmation, cancellation or expiry waits, then reads the new state and gets the exact refusal.
+     * A refusal is thrown by [Order.confirm] before any change, so nothing is written. The lines are loaded lazily
+     * by [OrderResponse.from]: 3 statements for a successful confirmation (C19-V1).
      */
     @Transactional
     fun confirmOrder(orderId: Long): OrderResponse {
-        val order = orderRepository.findWithLinesById(orderId) ?: throw OrderNotFoundException(orderId)
+        val order = orderRepository.findForUpdateById(orderId) ?: throw OrderNotFoundException(orderId)
         order.confirm(Instant.now(clock))
         return OrderResponse.from(order)
     }

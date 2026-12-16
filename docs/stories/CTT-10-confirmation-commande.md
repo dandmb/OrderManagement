@@ -123,6 +123,8 @@ Périmètre : `POST /orders/{id}/confirm` (sans corps), la transition `Order.con
   - chaque `amount.total` = 10.00 ; stock final A = **7** ; bornes de requêtes SQL inchangées : `GET /orders/{id}` ≤ 2, liste ≤ 4, identiques quel que soit le nombre de lignes (C13, C14).
 - Calcul : ST 10,00 ; AC 10,00 (non > 100 → RV 0,00) ; 0,100 kg → port 0,00 ; total **10,00** ; stock 10 − 3 = 7 (O3 n'est pas libérée par la confirmation : job CTT-17). Expiration de O3 : 10:20:00 − 10:02:00 = 18 min ≥ 15 min ; O2 : 10:10:00 − 10:01:00 = 9 min < 15 min.
 
+> **Remplacé par CTT-18 (2026-12-16, décision C19)** : la confirmation verrouille la commande dès sa lecture ; la seconde confirmation attend puis reçoit 409 `INVALID_ORDER_STATUS`, de façon déterministe (CTT-18 CA1). La tolérance ci-dessous et Q15 ne s'appliquent plus.
+
 **CA13 — Deux confirmations simultanées de la même commande : une 200, l'autre 409, stock cohérent**
 - Given l'horloge à **10:00:00Z** ; un client K STANDARD ; un produit A (prix 10,00 ; poids 0,100 kg ; stock 10) ; une commande `[ { idA, 2 } ]` (stock A = **8**) ; l'horloge à **10:05:00Z** ; deux threads lancent `POST /orders/{id}/confirm` simultanément (départ synchronisé par un verrou de départ, test répété sur plusieurs commandes pour couvrir l'entrelacement)
 - When les deux requêtes se terminent
@@ -176,6 +178,7 @@ Non applicables à cette story (aucun calcul de montant, aucune annulation par l
 - **Q12 — Noms des propriétés d'erreur.** Recommandation : `orderId` pour `RESERVATION_EXPIRED` (comme `ORDER_NOT_FOUND`) ; `orderId` et `currentStatus` pour `INVALID_ORDER_STATUS` (K4 impose « statut actuel en propriété » sans nom ; `status` est à éviter car il désigne déjà le statut HTTP du `ProblemDetail`). Les CA les citent sans les figer.
 - **Q13 — Sérialisation des champs nuls.** Recommandation : `reservationExpiresAt` et `cancellationReason` toujours présents avec la valeur `null` (jamais omis), placés à la suite des champs existants du contrat. Nécessaire pour que POST, GET et liste aient un texte identique.
 - **Q14 — Corps ou en-têtes sur `POST /confirm`.** K1 dit « sans corps ». Recommandation : un éventuel corps ou `Content-Type` est **ignoré** (aucun 400 ni 415) ; cas documenté, non testé (même traitement que Q8 de CTT-16).
+- *(Q15 remplacée par CTT-18, décision C19 : plus de tolérance d'entrelacement.)*
 - **Q15 — Déterminisme du test de concurrence HTTP.** Selon l'entrelacement, la requête perdante reçoit `CONCURRENT_MODIFICATION` (lecture avant la validation de l'autre) ou `INVALID_ORDER_STATUS` / `RESERVATION_EXPIRED` (lecture après). Recommandation : CA13 à CA15 acceptent les codes listés au niveau HTTP, et un test à deux transactions entrelacées prouve le cas strict `CONCURRENT_MODIFICATION` de K7. À confirmer par Dan.
 
 ## Rapport au lead
