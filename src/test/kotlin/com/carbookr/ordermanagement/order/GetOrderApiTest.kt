@@ -2,6 +2,7 @@ package com.carbookr.ordermanagement.order
 
 import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
+import com.carbookr.ordermanagement.support.SqlStatementRecorder
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
 import com.carbookr.ordermanagement.support.assertProblem
@@ -9,9 +10,7 @@ import com.carbookr.ordermanagement.support.body
 import com.carbookr.ordermanagement.support.orderId
 import com.carbookr.ordermanagement.support.postOrderCreated
 import com.jayway.jsonpath.JsonPath
-import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
-import org.hibernate.SessionFactory
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -32,8 +31,7 @@ import java.time.Instant
 
 @SpringBootTest(
     properties = [
-        "spring.jpa.properties.hibernate.generate_statistics=true",
-        "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=WARN",
+        "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.carbookr.ordermanagement.support.SqlStatementRecorder",
     ],
 )
 @AutoConfigureMockMvc
@@ -48,9 +46,6 @@ class GetOrderApiTest {
 
     @Autowired
     private lateinit var jdbc: JdbcClient
-
-    @Autowired
-    private lateinit var entityManagerFactory: EntityManagerFactory
 
     private lateinit var data: TestData
 
@@ -152,6 +147,27 @@ class GetOrderApiTest {
         )
     }
 
+    @Test
+    fun `amounts are read with 2 decimals on both sides of the volume discount threshold, 100,00 and 100,01`() {
+        val customer = data.createCustomer("STANDARD")
+        val atThreshold = mockMvc.postOrderCreated(customer, data.createProduct("100.00", "1.000", stock = 5) to 1)
+        val aboveThreshold = mockMvc.postOrderCreated(customer, data.createProduct("100.01", "1.001", stock = 5) to 1)
+
+        val atResult = getOrder(atThreshold.orderId())
+        val aboveResult = getOrder(aboveThreshold.orderId())
+
+        assertThat(atResult.body()).isEqualTo(atThreshold.body()).contains(
+            "\"unitPrice\":100.00",
+            "\"unitWeightKg\":1.000",
+            "\"amount\":{\"subtotal\":100.00,\"customerDiscount\":0.00,\"volumeDiscount\":0.00,\"shippingFee\":0.00,\"total\":100.00}",
+        )
+        assertThat(aboveResult.body()).isEqualTo(aboveThreshold.body()).contains(
+            "\"unitPrice\":100.01",
+            "\"unitWeightKg\":1.001",
+            "\"amount\":{\"subtotal\":100.01,\"customerDiscount\":0.00,\"volumeDiscount\":5.00,\"shippingFee\":2.00,\"total\":97.01}",
+        )
+    }
+
     // --- Errors ---------------------------------------------------------------------------------------------------
 
     @Test
@@ -211,14 +227,13 @@ class GetOrderApiTest {
         val products = (1..20).map { data.createProduct("10.00", "0.100", stock = 5) }
         val oneLine = mockMvc.postOrderCreated(customer, products.first() to 1).orderId()
         val twentyLines = mockMvc.postOrderCreated(customer, *products.map { it to 1 }.toTypedArray()).orderId()
-        val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
 
-        statistics.clear()
+        SqlStatementRecorder.clear()
         val oneLineResult = getOrder(oneLine)
-        val oneLineStatements = statistics.prepareStatementCount
-        statistics.clear()
+        val oneLineStatements = SqlStatementRecorder.recorded()
+        SqlStatementRecorder.clear()
         val twentyLinesResult = getOrder(twentyLines)
-        val twentyLinesStatements = statistics.prepareStatementCount
+        val twentyLinesStatements = SqlStatementRecorder.recorded()
 
         assertThat(oneLineResult).hasStatus(HttpStatus.OK)
         assertThat(twentyLinesResult).hasStatus(HttpStatus.OK)
@@ -230,7 +245,7 @@ class GetOrderApiTest {
             "\"shippingFee\":0.00",
             "\"total\":190.00",
         )
-        assertThat(oneLineStatements).isPositive().isLessThanOrEqualTo(2)
-        assertThat(twentyLinesStatements).isEqualTo(oneLineStatements)
+        assertThat(oneLineStatements).isNotEmpty().hasSizeLessThanOrEqualTo(2)
+        assertThat(twentyLinesStatements).hasSameSizeAs(oneLineStatements)
     }
 }

@@ -54,7 +54,7 @@ class OrderService(
         return OrderResponse.from(orderRepository.save(order))
     }
 
-    /** Returns the order as stored at creation: nothing is recomputed (C3, C13). */
+    /** Returns the order as stored: nothing is recomputed (C3, C13). */
     @Transactional(readOnly = true)
     fun getOrder(orderId: Long): OrderResponse {
         val order = orderRepository.findWithLinesById(orderId) ?: throw OrderNotFoundException(orderId)
@@ -62,7 +62,7 @@ class OrderService(
     }
 
     /**
-     * One page of the customer's orders, most recent first, as stored at creation (A12, C14).
+     * One page of the customer's orders, most recent first, as stored (A12, C14).
      * Paginated in the database without fetching collections, then the page is loaded with its lines in one query:
      * the number of SQL statements does not depend on the page size nor on the number of lines.
      */
@@ -77,7 +77,7 @@ class OrderService(
         } else {
             val ids = orderRepository.findPageIdsByCustomerId(customerId, pageRequest)
             val orders = orderRepository.findAllWithLinesByIdIn(ids).associateBy { it.id }
-            ids.map { orders.getValue(it) }.map(OrderResponse::from)
+            ids.map { OrderResponse.from(orders.getValue(it)) }
         }
         return OrderPageResponse.of(content, page, size, totalElements)
     }

@@ -13,9 +13,7 @@ import com.carbookr.ordermanagement.support.orderId
 import com.carbookr.ordermanagement.support.postOrderCreated
 import com.carbookr.ordermanagement.support.storedInstant
 import com.jayway.jsonpath.JsonPath
-import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
-import org.hibernate.SessionFactory
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -37,8 +35,6 @@ import java.time.Instant
 /** `POST /orders/{id}/confirm` (CTT-10, C15): criteria CA1 to CA12 of the story. */
 @SpringBootTest(
     properties = [
-        "spring.jpa.properties.hibernate.generate_statistics=true",
-        "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=WARN",
         "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.carbookr.ordermanagement.support.SqlStatementRecorder",
     ],
 )
@@ -54,9 +50,6 @@ class ConfirmOrderApiTest {
 
     @Autowired
     private lateinit var jdbc: JdbcClient
-
-    @Autowired
-    private lateinit var entityManagerFactory: EntityManagerFactory
 
     private lateinit var data: TestData
 
@@ -352,20 +345,19 @@ class ConfirmOrderApiTest {
         val products = (1..20).map { data.createProduct("10.00", "0.100", stock = 5) }
         val oneLine = mockMvc.createOrder(customer, products.first() to 1)
         val twentyLines = mockMvc.createOrder(customer, *products.map { it to 1 }.toTypedArray())
-        val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
 
-        statistics.clear()
+        SqlStatementRecorder.clear()
         assertThat(confirm(oneLine)).hasStatus(HttpStatus.OK)
-        val oneLineStatements = statistics.prepareStatementCount
-        statistics.clear()
+        val oneLineStatements = SqlStatementRecorder.recorded()
+        SqlStatementRecorder.clear()
         val twentyLinesResult = confirm(twentyLines)
-        val twentyLinesStatements = statistics.prepareStatementCount
+        val twentyLinesStatements = SqlStatementRecorder.recorded()
 
         assertThat(twentyLinesResult).hasStatus(HttpStatus.OK)
         assertThat(twentyLinesResult).bodyJson().extractingPath("$.lines").asArray().hasSize(20)
         // One locking SELECT of the order alone, one SELECT of its lines, one UPDATE of the order (CTT-18, C19-V1).
-        assertThat(oneLineStatements).isEqualTo(3)
-        assertThat(twentyLinesStatements).isEqualTo(oneLineStatements)
+        assertThat(oneLineStatements).hasSize(3)
+        assertThat(twentyLinesStatements).hasSameSizeAs(oneLineStatements)
     }
 
     @Test

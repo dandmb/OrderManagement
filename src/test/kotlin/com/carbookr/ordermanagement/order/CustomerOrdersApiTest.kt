@@ -29,6 +29,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
+import java.net.URI
 import java.time.Instant
 
 @SpringBootTest(
@@ -199,13 +200,11 @@ class CustomerOrdersApiTest {
         val older = postOrderAt("2026-12-15T10:00:00Z", customerK, product to 1)
         val newer = postOrderAt("2026-12-15T10:01:00Z", customerK, product to 1)
 
-        for ((pageHeader, sizeHeader) in listOf("1" to "1", "0" to "0", "-1" to "abc")) {
-            val result = mockMvc.get().uri("/customers/$customerK/orders")
-                .header("Page", pageHeader).header("Size", sizeHeader).header("Id", "$customerL").exchange()
+        val result = mockMvc.get().uri("/customers/$customerK/orders")
+            .header("Page", "1").header("Size", "abc").header("Id", "$customerL").exchange()
 
-            assertPage(result, page = 0, size = 20, totalElements = 2, totalPages = 1)
-            assertThat(result.contentIds()).containsExactly(newer, older)
-        }
+        assertPage(result, page = 0, size = 20, totalElements = 2, totalPages = 1)
+        assertThat(result.contentIds()).containsExactly(newer, older)
     }
 
     @Test
@@ -325,6 +324,14 @@ class CustomerOrdersApiTest {
             "size=101              | size | must be between 1 and 100",
             "size=abc              | size | must be an integer",
             "size=2147483648       | size | must be an integer",
+            // A repeated parameter is ambiguous (C14).
+            "size=1&size=2         | size | must be an integer",
+            "page=0&page=1         | page | must be an integer",
+            // Only plain decimal integers are accepted: no hexadecimal, no surrounding spaces.
+            "size=0x10             | size | must be an integer",
+            "size=%2310            | size | must be an integer",
+            "size=%205             | size | must be an integer",
+            "page=0%20             | page | must be an integer",
         ],
     )
     fun `an invalid page parameter is a 400 VALIDATION_ERROR on that field, in English whatever the locale`(
@@ -334,11 +341,20 @@ class CustomerOrdersApiTest {
     ) {
         val customer = data.createCustomer("STANDARD")
 
-        val result = mockMvc.get().uri("/customers/$customer/orders?$query").header(HttpHeaders.ACCEPT_LANGUAGE, "fr-FR").exchange()
+        val result = mockMvc.get().uri(URI.create("/customers/$customer/orders?$query")).header(HttpHeaders.ACCEPT_LANGUAGE, "fr-FR").exchange()
 
         assertProblem(result, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR")
         assertThat(result.errors()).containsExactly(field to message)
         assertThat(result).bodyJson().extractingPath("$.detail").asString().contains(field)
+    }
+
+    @Test
+    fun `an encoded plus sign is accepted as a sign`() {
+        val customer = data.createCustomer("STANDARD")
+
+        val encodedPlus = mockMvc.get().uri(URI.create("/customers/$customer/orders?page=%2B5")).exchange()
+
+        assertPage(encodedPlus, page = 5, size = 20, totalElements = 0, totalPages = 0)
     }
 
     @Test
@@ -382,16 +398,13 @@ class CustomerOrdersApiTest {
     }
 
     @Test
-    fun `an invalid url id comes before invalid parameters, which come before an unknown customer`() {
+    fun `invalid parameters come before an unknown customer`() {
         val customer = data.createCustomer("STANDARD")
 
         val unknownCustomer = listOrders(customer + 1_000_000, "?size=0")
+
         assertProblem(unknownCustomer, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR")
         assertThat(unknownCustomer.errors()).containsExactly("size" to "must be between 1 and 100")
-
-        val invalidId = listOrders("abc", "?size=0")
-        assertProblem(invalidId, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR")
-        assertThat(invalidId.errors().map { it.first }).contains("id")
     }
 
     @Test

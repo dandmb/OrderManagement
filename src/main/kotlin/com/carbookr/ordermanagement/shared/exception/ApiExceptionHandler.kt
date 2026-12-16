@@ -1,6 +1,8 @@
 package com.carbookr.ordermanagement.shared.exception
 
 import com.carbookr.ordermanagement.shared.BusinessException
+import com.carbookr.ordermanagement.shared.ValidationException
+import com.carbookr.ordermanagement.shared.ValidationMessages
 import org.springframework.beans.TypeMismatchException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -9,8 +11,6 @@ import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.orm.ObjectOptimisticLockingFailureException
-import org.springframework.validation.BindException
-import org.springframework.validation.FieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -50,20 +50,13 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         headers: HttpHeaders,
         status: HttpStatusCode,
         request: WebRequest,
-    ): ResponseEntity<Any> = handleBindException(ex)
+    ): ResponseEntity<Any> =
+        validationError(ex.bindingResult.fieldErrors.map { InvalidField(it.field, it.defaultMessage ?: ValidationMessages.IS_INVALID) })
 
-    /** Inputs bound and validated by a controller itself, e.g. `GET /customers/{id}/orders` (C14). */
-    @ExceptionHandler(BindException::class)
-    fun handleBindException(ex: BindException): ResponseEntity<Any> =
-        validationError(ex.bindingResult.fieldErrors.map { InvalidField(it.field, fieldErrorMessage(it)) })
-
-    /** A value that could not be converted (e.g. `?page=abc`) gets a fixed message: the default one is technical. */
-    private fun fieldErrorMessage(error: FieldError): String =
-        if (error.isBindingFailure && error.contains(TypeMismatchException::class.java)) {
-            invalidValueMessage(error.unwrap(TypeMismatchException::class.java).requiredType)
-        } else {
-            error.defaultMessage ?: "is invalid"
-        }
+    /** Inputs checked by a controller itself, e.g. `GET /customers/{id}/orders` (C14). */
+    @ExceptionHandler(ValidationException::class)
+    fun handleValidationException(ex: ValidationException): ResponseEntity<Any> =
+        validationError(ex.errors.map { (field, message) -> InvalidField(field, message) })
 
     /** Constraint violated by a URL parameter, e.g. `GET /orders/0` (C13). */
     override fun handleHandlerMethodValidationException(
@@ -75,7 +68,7 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         validationError(
             ex.parameterValidationResults.flatMap { result ->
                 val field = result.methodParameter.parameterName ?: "value"
-                result.resolvableErrors.map { InvalidField(field, it.defaultMessage ?: "is invalid") }
+                result.resolvableErrors.map { InvalidField(field, it.defaultMessage ?: ValidationMessages.IS_INVALID) }
             },
         )
 
@@ -135,12 +128,12 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     }
 
     /** 400 listing the invalid fields, sorted so that the response does not depend on the validation order. */
-    private fun validationError(errors: List<InvalidField>, fallbackDetail: String = "Invalid request"): ResponseEntity<Any> {
+    private fun validationError(errors: List<InvalidField>, fallbackDetail: String = ValidationMessages.INVALID_REQUEST): ResponseEntity<Any> {
         val sorted = errors.sortedWith(compareBy(InvalidField::field, InvalidField::message))
         val detail = if (sorted.isEmpty()) {
             fallbackDetail
         } else {
-            "Invalid request: " + sorted.joinToString("; ") { "${it.field} ${it.message}" }
+            "${ValidationMessages.INVALID_REQUEST}: " + sorted.joinToString("; ") { "${it.field} ${it.message}" }
         }
         return problem(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", detail, mapOf("errors" to sorted))
     }
@@ -164,8 +157,8 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
 
     private fun invalidValueMessage(targetType: Class<*>?): String = when {
         targetType?.isEnum == true -> "must be one of ${targetType.enumConstants.joinToString(", ", "[", "]")}"
-        targetType in INTEGER_TYPES -> "must be an integer"
-        else -> "has an invalid value"
+        targetType in INTEGER_TYPES -> ValidationMessages.MUST_BE_INTEGER
+        else -> ValidationMessages.INVALID_VALUE
     }
 
     private companion object {

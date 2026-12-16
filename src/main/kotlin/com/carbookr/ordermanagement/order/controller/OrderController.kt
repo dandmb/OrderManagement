@@ -3,6 +3,7 @@ package com.carbookr.ordermanagement.order.controller
 import com.carbookr.ordermanagement.order.dto.CreateOrderRequest
 import com.carbookr.ordermanagement.order.dto.OrderResponse
 import com.carbookr.ordermanagement.order.service.OrderService
+import com.carbookr.ordermanagement.shared.ValidationMessages
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Positive
 import org.springframework.http.ResponseEntity
@@ -28,18 +29,18 @@ class OrderController(private val orderService: OrderService) {
     @GetMapping("/{id}")
     fun getOrder(
         // Explicit message: the default one follows the request locale, error messages must stay in English (C11).
-        @PathVariable @Positive(message = "must be greater than 0") id: Long,
+        @PathVariable @Positive(message = ValidationMessages.MUST_BE_POSITIVE) id: Long,
     ): OrderResponse = orderService.getOrder(id)
 
     /** No request body: any body or content type sent is ignored (Q14). */
     @PostMapping("/{id}/confirm")
     fun confirmOrder(
-        @PathVariable @Positive(message = "must be greater than 0") id: Long,
+        @PathVariable @Positive(message = ValidationMessages.MUST_BE_POSITIVE) id: Long,
     ): OrderResponse = orderService.confirmOrder(id)
 
     /** No request body: any body or content type sent is ignored, as for the confirmation (Q14). */
     @PostMapping("/{id}/cancel")
     fun cancelOrder(
-        @PathVariable @Positive(message = "must be greater than 0") id: Long,
+        @PathVariable @Positive(message = ValidationMessages.MUST_BE_POSITIVE) id: Long,
     ): OrderResponse = orderService.cancelOrder(id)
 }
