@@ -107,11 +107,11 @@ Erreurs produites par le framework (liste fermée : tout nouveau code se décide
 ## Organisation
 - Agents : `po`, `dev` (TDD + tests unitaires), `reviewer` (grille validée), `testeur` (recette fonctionnelle boîte noire).
 - Branches : `feature/CTT-n-<sujet>` créée depuis `develop`, PR vers `develop` (intégration) ; `main` = livraisons uniquement (PR `develop` → `main`, puis tag). CI sur les push vers `develop` et `main` et sur toutes les PR. Seul Dan commite et pousse.
-- Livraisons : `v1.0.0` API non sécurisée ; `v2.0.0` API sécurisée (JWT, administration des produits — à définir).
-- CD : la fusion vers `main` construit et publie l'image Docker (détails à définir).
+- Livraisons : `v1.0.0` API non sécurisée. `v2.0.0` (JWT, administration des produits) non réalisée : hors périmètre retenu par le lead le 2026-12-16, citée en évolution dans le README.
+- CD : image Docker à la fusion vers `main` non réalisée (CTT-13, hors périmètre retenu par le lead le 2026-12-16), citée en évolution dans le README.
 - Documentation : dépôt = source de vérité ; Jira (suivi) et Confluence (reprise de la doc).
 
-## Limites connues (à reprendre dans le README, CTT-12)
+## Limites connues (reprises dans le README, CTT-12)
 
 - Q19 (CTT-17) : une commande qui échoue toujours au passage du job est réessayée à chaque passage ; si 100 commandes ou plus étaient dans ce cas, elles occuperaient tout le lot.
 - C18 (CTT-17) : en cas de panne de base au milieu d'un passage, jusqu'à 2 lignes `ERROR` (la commande en cours, puis « database unavailable »).
