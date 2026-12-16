@@ -1,5 +1,6 @@
 package com.carbookr.ordermanagement.order.dto
 
+import com.carbookr.ordermanagement.shared.ValidationMessages
 import jakarta.validation.Constraint
 import jakarta.validation.ConstraintValidator
 import jakarta.validation.ConstraintValidatorContext
@@ -11,7 +12,7 @@ import kotlin.reflect.KClass
 @Retention(AnnotationRetention.RUNTIME)
 @Constraint(validatedBy = [UniqueProductIdsValidator::class])
 annotation class UniqueProductIds(
-    val message: String = "must not contain the same productId twice",
+    val message: String = ValidationMessages.DUPLICATE_PRODUCT_ID,
     val groups: Array<KClass<*>> = [],
     val payload: Array<KClass<out Payload>> = [],
 )
@@ -24,7 +25,7 @@ class UniqueProductIdsValidator : ConstraintValidator<UniqueProductIds, List<Cre
 
         // Only digits are interpolated in the template: no expression language injection is possible.
         context.disableDefaultConstraintViolation()
-        context.buildConstraintViolationWithTemplate("must not contain the same productId twice (duplicates: ${duplicates.joinToString()})")
+        context.buildConstraintViolationWithTemplate("${ValidationMessages.DUPLICATE_PRODUCT_ID} (duplicates: ${duplicates.joinToString()})")
             .addConstraintViolation()
         return false
     }

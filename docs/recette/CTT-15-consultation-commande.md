@@ -1,7 +1,7 @@
 # Recette CTT-15 — consultation d'une commande (GET /orders/{id})
 
 Branche `feature/CTT-15-consultation-commande`. Source des attendus : story CTT-15 (CA1 à CA10, réponses du lead section 7) et `docs/decisions.md` (C10 à C13).
-Tests : `src/test/kotlin/com/carbookr/ordermanagement/acceptance/Ctt15GetOrderAcceptanceTest.kt` (HTTP via MockMvc, PostgreSQL Testcontainers, `MutableClock`, commandes créées via `POST /orders`).
+Tests : tests d'acceptation fusionnés dans les tests du dev (CTT-22, 2026-12-16) : `GetOrderApiTest` couvre CA1 à CA10 (CA4, seuils 100,00 / 100,01, y a été reporté ; CA9, absence de trace technique, est vérifié par `assertProblem` ; CA8 compte les requêtes avec `SqlStatementRecorder`). Les noms de tests du tableau ci-dessous sont historiques.
 
 | Critère | Test | Résultat |
 |---|---|---|

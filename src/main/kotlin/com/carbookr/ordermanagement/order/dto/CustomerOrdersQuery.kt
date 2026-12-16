@@ -1,35 +1,41 @@
 package com.carbookr.ordermanagement.order.dto
 
-import jakarta.validation.constraints.Max
-import jakarta.validation.constraints.Min
-import jakarta.validation.constraints.Positive
+import com.carbookr.ordermanagement.shared.ValidationException
+import com.carbookr.ordermanagement.shared.ValidationMessages
 
-/**
- * Inputs of `GET /customers/{id}/orders` (C14): the customer id of the URL and the page parameters.
- * Bound and validated as one object so that every invalid input is reported at once, whether out of bounds
- * or not a number (Q7). An empty or absent `page` / `size` takes its default value.
- * A value that cannot be converted is passed as null and already reported as a binding error: the object still
- * exists so that the other inputs are validated, and its fallback values are never used (the request is rejected).
- * Messages are explicit: the default ones follow the request locale, error messages must stay in English (C11).
- */
-class CustomerOrdersQuery(id: Long?, page: Int?, size: Int?) {
+/** Inputs of `GET /customers/{id}/orders` (C14): the customer id of the URL and the page parameters. */
+data class CustomerOrdersQuery(val id: Long, val page: Int, val size: Int) {
 
-    @field:Positive(message = "must be greater than 0")
-    val id: Long = id ?: UNCONVERTED_ID
+    companion object {
+        private const val DEFAULT_PAGE = 0
+        private const val DEFAULT_SIZE = 20
 
-    @field:Min(0, message = "must be greater than or equal to 0")
-    val page: Int = page ?: DEFAULT_PAGE
+        /**
+         * Reads the raw inputs and reports every invalid one at once (Q7). An empty or absent `page` / `size` takes
+         * its default value; only plain decimal integers are accepted. A repeated parameter reaches here joined
+         * with a comma (`1,2`), so it is not an integer.
+         */
+        fun parse(id: String, page: String?, size: String?): CustomerOrdersQuery {
+            val customerId = id.toLongOrNull()
+            val pageNumber = if (page.isNullOrEmpty()) DEFAULT_PAGE else page.toIntOrNull()
+            val pageSize = if (size.isNullOrEmpty()) DEFAULT_SIZE else size.toIntOrNull()
+            val errors = listOfNotNull(
+                errorOf("id", customerId, ValidationMessages.MUST_BE_POSITIVE) { it > 0 },
+                errorOf("page", pageNumber, ValidationMessages.MUST_NOT_BE_NEGATIVE) { it >= 0 },
+                errorOf("size", pageSize, ValidationMessages.PAGE_SIZE_OUT_OF_RANGE) { it in 1..100 },
+            ).toMap()
+            // A null value is already an error: tested again so that the compiler knows the values are set.
+            if (errors.isNotEmpty() || customerId == null || pageNumber == null || pageSize == null) {
+                throw ValidationException(errors)
+            }
+            return CustomerOrdersQuery(customerId, pageNumber, pageSize)
+        }
 
-    @field:Min(MIN_SIZE, message = SIZE_MESSAGE)
-    @field:Max(MAX_SIZE, message = SIZE_MESSAGE)
-    val size: Int = size ?: DEFAULT_SIZE
-
-    private companion object {
-        const val UNCONVERTED_ID = 0L
-        const val DEFAULT_PAGE = 0
-        const val DEFAULT_SIZE = 20
-        const val MIN_SIZE = 1L
-        const val MAX_SIZE = 100L
-        const val SIZE_MESSAGE = "must be between $MIN_SIZE and $MAX_SIZE"
+        private fun <T : Any> errorOf(field: String, value: T?, message: String, isValid: (T) -> Boolean): Pair<String, String>? =
+            when {
+                value == null -> field to ValidationMessages.MUST_BE_INTEGER
+                !isValid(value) -> field to message
+                else -> null
+            }
     }
 }
