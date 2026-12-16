@@ -15,6 +15,12 @@ spring:
     hibernate:
       ddl-auto: validate
 
+orders:
+  expiration:
+    # Job cancelling the expired stock reservations (CTT-17); the delay runs from the end of the previous pass.
+    enabled: true
+    fixed-delay: PT60S
+
 management:
   endpoints:
     web:

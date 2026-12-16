@@ -1,9 +1,15 @@
 package com.carbookr.ordermanagement.order.repository
 
 import com.carbookr.ordermanagement.order.entity.Order
+import jakarta.persistence.LockModeType
+import jakarta.persistence.QueryHint
+import org.springframework.data.domain.Limit
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.jpa.repository.QueryHints
+import java.time.Instant
 
 interface OrderRepository : JpaRepository<Order, Long> {
 
@@ -24,4 +30,29 @@ interface OrderRepository : JpaRepository<Order, Long> {
     /** Loads the given orders and their lines in a single query; the result order is unspecified. */
     @Query("SELECT o FROM Order o LEFT JOIN FETCH o.orderLines WHERE o.id IN :ids")
     fun findAllWithLinesByIdIn(ids: Collection<Long>): List<Order>
+
+    /**
+     * Identifiers of the PENDING orders whose reservation expired at [now] (deadline included, K2), oldest deadline
+     * first, read without lock (C17-J2, J3). Served by the partial index `orders(reservation_expires_at) WHERE status = 'PENDING'`.
+     */
+    @Query(
+        """
+        SELECT o.id FROM Order o WHERE o.status = PENDING AND o.reservationExpiresAt <= :now
+        ORDER BY o.reservationExpiresAt, o.id
+        """,
+    )
+    fun findExpiredPendingIds(now: Instant, limit: Limit): List<Long>
+
+    /**
+     * The order if it is still PENDING and expired at [now], locked until the end of the transaction; null if it is
+     * no longer a candidate or is locked by another transaction (`FOR UPDATE SKIP LOCKED`, C17-J3, J5b).
+     * The order is locked alone, without its lines: PostgreSQL refuses FOR UPDATE with a LEFT JOIN.
+     * Under PostgreSQL, Hibernate translates `PESSIMISTIC_WRITE` into `FOR NO KEY UPDATE`, equivalent here to
+     * `FOR UPDATE`: it blocks the other updates of the order, not the inserts of rows referencing it.
+     */
+    // Lock timeout -2 means "skip the rows locked by other transactions" (Hibernate `Timeouts.SKIP_LOCKED`).
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
+    @Query("SELECT o FROM Order o WHERE o.id = :id AND o.status = PENDING AND o.reservationExpiresAt <= :now")
+    fun lockExpiredPending(id: Long, now: Instant): Order?
 }

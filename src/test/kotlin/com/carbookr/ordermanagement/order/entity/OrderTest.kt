@@ -158,13 +158,9 @@ class OrderTest {
         assertThat(order.reservationExpiresAt).isNull()
     }
 
-    /** Cancelled as expired, as the expiry job (CTT-17) will do: deadline cleared (C16b). Not reachable via the domain yet. */
+    /** Cancelled as expired by the job (CTT-17): deadline cleared (C16b). */
     private fun cancelledAsExpired(order: Order): Order {
-        fun set(field: String, value: Any?) =
-            Order::class.java.getDeclaredField(field).apply { isAccessible = true }.set(order, value)
-        set("status", OrderStatus.CANCELLED)
-        set("cancellationReason", CancellationReason.RESERVATION_EXPIRED)
-        set("reservationExpiresAt", null)
+        order.expire(order.createdAt + Order.RESERVATION_DURATION)
         return order
     }
 
@@ -267,6 +263,60 @@ class OrderTest {
             .extracting { (it as InvalidOrderStatusException).properties }
             .isEqualTo(mapOf("orderId" to 7L, "currentStatus" to "CANCELLED"))
         assertThat(order.status).isEqualTo(OrderStatus.CANCELLED)
+        assertThat(order.cancellationReason).isEqualTo(reasonBefore)
+        assertThat(order.reservationExpiresAt).isNull()
+    }
+
+    // --- Expiration by the job (C17-J4, C16b) -----------------------------------------------------------------------
+
+    @ParameterizedTest(name = "created {0}, expired {1}")
+    @CsvSource(
+        // Exactly 15 minutes: expired (K2).
+        "2026-12-15T10:00:00Z,           2026-12-15T10:15:00Z",
+        "2026-12-15T10:00:00Z,           2026-12-15T10:20:00Z",
+        // Judged on the stored deadline (10:15:00.123456), not on the nanoseconds of the creation instant.
+        "2026-12-15T10:00:00.123456789Z, 2026-12-15T10:15:00.123456Z",
+    )
+    fun `a pending order expired at or after its deadline is cancelled as expired and loses its deadline`(createdAt: String, now: String) {
+        val order = saved(create(at = Instant.parse(createdAt)))
+
+        order.expire(Instant.parse(now))
+
+        assertThat(order.status).isEqualTo(OrderStatus.CANCELLED)
+        assertThat(order.cancellationReason).isEqualTo(CancellationReason.RESERVATION_EXPIRED)
+        assertThat(order.reservationExpiresAt).isNull()
+    }
+
+    @ParameterizedTest(name = "created {0}, expired {1}")
+    @CsvSource(
+        "2026-12-15T10:00:00Z,           2026-12-15T10:14:59.999999Z",
+        "2026-12-15T10:00:00Z,           2026-12-15T10:14:59.999999999Z",
+        "2026-12-15T10:00:00.123456789Z, 2026-12-15T10:15:00.123455999Z",
+    )
+    fun `expiring a pending order before its deadline is a programming error and leaves it unchanged`(createdAt: String, now: String) {
+        val order = saved(create(at = Instant.parse(createdAt)))
+        val deadline = order.reservationExpiresAt
+
+        assertThatThrownBy { order.expire(Instant.parse(now)) }.isInstanceOf(IllegalStateException::class.java)
+        assertThat(order.status).isEqualTo(OrderStatus.PENDING)
+        assertThat(order.cancellationReason).isNull()
+        assertThat(order.reservationExpiresAt).isEqualTo(deadline)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource("confirmed", "cancelled by the customer", "already expired")
+    fun `expiring an order that is no longer pending is a programming error and leaves it unchanged`(previous: String) {
+        val order = saved(create())
+        when (previous) {
+            "confirmed" -> order.confirm(Instant.parse("2026-12-15T10:05:00Z"))
+            "cancelled by the customer" -> order.cancel(Instant.parse("2026-12-15T10:05:00Z"))
+            else -> order.expire(Instant.parse("2026-12-15T10:15:00Z"))
+        }
+        val statusBefore = order.status
+        val reasonBefore = order.cancellationReason
+
+        assertThatThrownBy { order.expire(Instant.parse("2026-12-15T10:30:00Z")) }.isInstanceOf(IllegalStateException::class.java)
+        assertThat(order.status).isEqualTo(statusBefore)
         assertThat(order.cancellationReason).isEqualTo(reasonBefore)
         assertThat(order.reservationExpiresAt).isNull()
     }
