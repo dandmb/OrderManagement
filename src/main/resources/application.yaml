@@ -21,6 +21,10 @@ orders:
     enabled: true
     fixed-delay: PT60S
 
+springdoc:
+  # Success bodies are JSON: documented as application/json rather than */*.
+  default-produces-media-type: application/json
+
 management:
   endpoints:
     web:
