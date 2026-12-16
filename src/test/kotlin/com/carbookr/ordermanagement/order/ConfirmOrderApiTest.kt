@@ -2,6 +2,7 @@ package com.carbookr.ordermanagement.order
 
 import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
+import com.carbookr.ordermanagement.support.SqlStatementRecorder
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
 import com.jayway.jsonpath.JsonPath
@@ -33,6 +34,7 @@ import java.time.OffsetDateTime
     properties = [
         "spring.jpa.properties.hibernate.generate_statistics=true",
         "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=WARN",
+        "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.carbookr.ordermanagement.support.SqlStatementRecorder",
     ],
 )
 @AutoConfigureMockMvc
@@ -388,8 +390,30 @@ class ConfirmOrderApiTest {
 
         assertThat(twentyLinesResult).hasStatus(HttpStatus.OK)
         assertThat(twentyLinesResult).bodyJson().extractingPath("$.lines").asArray().hasSize(20)
-        // One SELECT of the order with its lines, one UPDATE of the order.
-        assertThat(oneLineStatements).isEqualTo(2)
+        // One locking SELECT of the order alone, one SELECT of its lines, one UPDATE of the order (CTT-18, C19-V1).
+        assertThat(oneLineStatements).isEqualTo(3)
         assertThat(twentyLinesStatements).isEqualTo(oneLineStatements)
+    }
+
+    @Test
+    fun `CTT-18 CA6 a confirmation locks the order alone, then reads its lines, then updates it`() {
+        val customer = data.createCustomer("PREMIUM")
+        val productA = data.createProduct("40.00", "0.500", stock = 10)
+        val productB = data.createProduct("25.00", "0.300", stock = 5)
+        val orderId = createOrder(customer, productB to 1, productA to 2)
+        at("2026-12-15T10:05:00Z")
+
+        SqlStatementRecorder.clear()
+        val result = confirm(orderId)
+        val statements = SqlStatementRecorder.recorded().map { it.lowercase() }
+
+        assertThat(result).hasStatus(HttpStatus.OK)
+        assertThat(result).bodyJson().extractingPath("$.amount.total").isEqualTo(101.75)
+        assertThat(statements).hasSize(3)
+        assertThat(statements[0]).startsWith("select").contains("from orders", "for no key update").doesNotContain("join")
+        assertThat(statements[1]).startsWith("select").contains("from order_line").doesNotContain("for no key update")
+        assertThat(statements[2]).startsWith("update orders")
+        assertThat(statements).noneMatch { it.contains(" product") || it.contains(" customer ") }
+        assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(8, 4)
     }
 }

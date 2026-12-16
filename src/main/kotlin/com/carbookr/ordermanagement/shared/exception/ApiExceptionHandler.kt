@@ -36,7 +36,8 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     }
 
     /**
-     * `@Version` conflict detected at commit: another request modified the same row meanwhile (A13, C15-K7).
+     * `@Version` conflict detected at commit: another request modified the same row meanwhile (A13, C18).
+     * Since pessimistic locking, this conflict is a safety net (residual case: cancellation is still optimistic until CTT-19).
      * The message says "the order" because Order is the only versioned entity today: adapt it if another gets `@Version`.
      */
     @ExceptionHandler(ObjectOptimisticLockingFailureException::class)

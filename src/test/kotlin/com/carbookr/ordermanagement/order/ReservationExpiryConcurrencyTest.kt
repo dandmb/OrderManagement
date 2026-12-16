@@ -1,6 +1,7 @@
 package com.carbookr.ordermanagement.order
 
 import com.carbookr.ordermanagement.catalog.StockService
+import com.carbookr.ordermanagement.order.entity.OrderStatus
 import com.carbookr.ordermanagement.order.repository.OrderRepository
 import com.carbookr.ordermanagement.order.service.OrderService
 import com.carbookr.ordermanagement.order.service.ReservationExpiryJob
@@ -24,6 +25,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -31,12 +33,15 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
- * The expiry job against itself and against the API (C17-J5b, J6, C16-L7): CA7 to CA9 of the story.
- * Interleavings are forced by an enclosing transaction (API side) while the job runs on another thread; the HTTP
- * rendering of a version conflict (409 CONCURRENT_MODIFICATION) is tested by `ApiExceptionHandlerTest`.
+ * The expiry job against itself and against the API (C17-J5b, J6, C16-L7): CA7 and CA9 of CTT-17, CA3 and CA4 of
+ * CTT-18 (C19), which replace CA8. Interleavings are forced by an enclosing transaction holding the order's lock
+ * while the other side runs on another thread; the HTTP rendering of a version conflict (409
+ * CONCURRENT_MODIFICATION) is tested by `ApiExceptionHandlerTest`.
  * Every wait is bounded: an interlock would fail the test instead of hanging it.
  */
 @SpringBootTest
@@ -124,7 +129,7 @@ class ReservationExpiryConcurrencyTest {
         assertThat(output.all).doesNotContain("could not be expired")
     }
 
-    /** CA8 and CA9: a PENDING order of 2 units of a product whose stock was 10 (8 after creation). */
+    /** CA3 and CA4 of CTT-18: a PENDING order of 2 units of a product whose stock was 10 (8 after creation). */
     private fun pendingOrderOfTwoUnits(): Pair<Long, Long> {
         val customer = data.createCustomer("STANDARD")
         val productA = data.createProduct("10.00", "0.100", stock = 10)
@@ -133,38 +138,56 @@ class ReservationExpiryConcurrencyTest {
         return orderId to productA
     }
 
+    /** A confirmation sent by the API on another thread, while the caller holds the order's lock. */
+    private fun confirmOnAnotherThread(orderId: Long): Future<MockHttpServletResponse> =
+        executor.submit<MockHttpServletResponse> { mockMvc.perform(post("/orders/$orderId/confirm")).andReturn().response }
+
+    /** Observation wait of the test (not an application delay, C19-V2): the confirmation must not have ended. */
+    private fun assertBlocked(confirmation: Future<*>) {
+        assertThatThrownBy { confirmation.get(500, TimeUnit.MILLISECONDS) }.isInstanceOf(TimeoutException::class.java)
+    }
+
     @Test
-    fun `CA8a job first, the confirmation that read the order before the pass fails on its version`() {
+    fun `CTT-18 CA3 job first, the confirmation waits for the pass then gets 409 RESERVATION_EXPIRED, stock given back once`() {
         val (orderId, productA) = pendingOrderOfTwoUnits()
+        at("2026-12-15T10:15:00Z")
 
-        assertThatThrownBy {
-            transactionTemplate.executeWithoutResult {
-                // Deadline check passed, nothing written yet: the UPDATE is only sent at commit.
-                at("2026-12-15T10:14:59.999999Z")
-                orderService.confirmOrder(orderId)
-                at("2026-12-15T10:15:00Z")
-                passOnAnotherThread()
-            }
-        }.isInstanceOf(ObjectOptimisticLockingFailureException::class.java)
+        lateinit var confirmation: Future<MockHttpServletResponse>
+        transactionTemplate.executeWithoutResult {
+            job.expireReservations() // joins this transaction: the pass is suspended before its commit
+            confirmation = confirmOnAnotherThread(orderId)
+            assertBlocked(confirmation)
+        }
+        val refused = confirmation.get(10, TimeUnit.SECONDS)
 
+        assertThat(refused.status).isEqualTo(409)
+        assertThat(JsonPath.read<String>(refused.contentAsString, "$.code")).isEqualTo("RESERVATION_EXPIRED")
+        assertThat(JsonPath.read<Number>(refused.contentAsString, "$.orderId").toLong()).isEqualTo(orderId)
+        assertThat(JsonPath.read<String>(refused.contentAsString, "$.detail")).isEqualTo(
+            "Order $orderId can no longer be confirmed: its stock reservation expired at 2026-12-15T10:15:00Z.",
+        )
         assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "RESERVATION_EXPIRED", null, 1L))
         assertThat(data.stockOf(productA)).isEqualTo(10)
     }
 
     @Test
-    fun `CA8b confirmation first, the pass skips the order it holds without waiting and the confirmation commits`() {
+    fun `CTT-18 CA4 confirmation first, the pass skips the order it holds, then finds it CONFIRMED`(output: CapturedOutput) {
         val (orderId, productA) = pendingOrderOfTwoUnits()
 
-        transactionTemplate.executeWithoutResult {
+        val confirmed = transactionTemplate.execute {
             at("2026-12-15T10:14:59.999999Z")
-            orderService.confirmOrder(orderId)
-            orderRepository.flush() // the UPDATE is sent: the order is locked until the commit
+            val response = orderService.confirmOrder(orderId) // nothing flushed: the order is locked by its read
             at("2026-12-15T10:15:00Z")
             passOnAnotherThread()
+            response
         }
 
+        assertThat(output.all).doesNotContain("Reservation expiry")
+        assertThat(confirmed.status).isEqualTo(OrderStatus.CONFIRMED)
+        assertThat(confirmed.reservationExpiresAt).isNull()
         assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CONFIRMED", null, null, 1L))
         assertThat(data.stockOf(productA)).isEqualTo(8)
+        at("2026-12-15T10:16:00Z")
         job.expireReservations()
         assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CONFIRMED", null, null, 1L))
         assertThat(data.stockOf(productA)).isEqualTo(8)

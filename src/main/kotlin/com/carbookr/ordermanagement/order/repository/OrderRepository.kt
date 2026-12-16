@@ -17,6 +17,15 @@ interface OrderRepository : JpaRepository<Order, Long> {
     @Query("SELECT o FROM Order o LEFT JOIN FETCH o.orderLines WHERE o.id = :id")
     fun findWithLinesById(id: Long): Order?
 
+    /**
+     * The order alone, locked until the end of the transaction; a concurrent holder makes the caller wait (C18, C19-V1).
+     * Without its lines: PostgreSQL refuses a lock with a LEFT JOIN; they are loaded lazily afterwards.
+     * Under PostgreSQL, Hibernate translates `PESSIMISTIC_WRITE` into `FOR NO KEY UPDATE`.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :id")
+    fun findForUpdateById(id: Long): Order?
+
     fun countByCustomerId(customerId: Long): Long
 
     /**
