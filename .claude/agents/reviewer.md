@@ -28,7 +28,8 @@ et `./gradlew build`. Concentre-toi sur la différence de code de la story indiq
    pas de fuite de stack trace, nommage REST, `Location` à la création.
 10. **Sécurité** : contrôle des droits (quand le JWT existera), aucun secret dans le code, pas de donnée sensible dans les logs.
 11. **Tests** : trace TDD présente, un comportement par test, noms parlants, seuils couverts,
-    tests déterministes, pas d'abus de mocks.
+    tests déterministes, pas d'abus de mocks. Couverture JaCoCo ≥ 90 % des lignes et ≥ 80 % des branches ;
+    signaler toute nouvelle logique non testée, même si le seuil global reste atteint.
 12. **Lisibilité / observabilité** : nommage, fonctions courtes, pas de code mort,
     commentaires du « pourquoi », logs utiles au bon niveau.
 
