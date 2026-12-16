@@ -2,8 +2,7 @@
 
 Source des attendus : `docs/stories/CTT-8-remises-frais-port.md` (CA1 a CA30, section 4, reponses du lead section 8).
 Perimetre : boite noire sur `OrderPricing.price(...)` (pas d'API HTTP avant CTT-9, adaptation validee par le lead). Pas de contexte Spring.
-Tests : `src/test/kotlin/com/carbookr/ordermanagement/acceptance/Ctt8PricingAcceptanceTest.kt`.
-Les attendus sont verifies en chaines (`toPlainString`) : l'echelle de 2 decimales est donc controlee sur chaque montant.
+Tests : tests d'acceptation fusionnés dans les tests du dev (CTT-20, 2026-12-16). Chaque critère CA1 à CA29 est désormais une ligne du tableau d'`OrderPricingTest` (montants comparés en `BigDecimal` avec leur échelle de 2 décimales), CA30 est couvert par `PriceBreakdownInvariantTest`, les refus par `PricingLineTest`. Les noms de tests du tableau ci-dessous sont historiques.
 
 | Critere | Test | Resultat |
 |---|---|---|

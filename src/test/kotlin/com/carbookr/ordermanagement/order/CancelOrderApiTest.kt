@@ -5,6 +5,11 @@ import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.SqlStatementRecorder
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
+import com.carbookr.ordermanagement.support.assertProblem
+import com.carbookr.ordermanagement.support.body
+import com.carbookr.ordermanagement.support.createOrder
+import com.carbookr.ordermanagement.support.json
+import com.carbookr.ordermanagement.support.storedInstant
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -23,9 +28,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
-import java.sql.Timestamp
 import java.time.Instant
-import java.time.OffsetDateTime
 
 /** `POST /orders/{id}/cancel` (CTT-11, C16): criteria CA1 to CA7 of the story. */
 @SpringBootTest(
@@ -60,15 +63,6 @@ class CancelOrderApiTest {
         clock.setTo(MutableClockConfiguration.DEFAULT_INSTANT)
     }
 
-    private fun createOrder(customerId: Long, vararg lines: Pair<Long, Int>): Long {
-        val body = """{"customerId":$customerId,"shippingZone":"FRANCE","lines":[${
-            lines.joinToString(",") { (productId, quantity) -> """{"productId":$productId,"quantity":$quantity}""" }
-        }]}"""
-        val result = mockMvc.post().uri("/orders").contentType(MediaType.APPLICATION_JSON).content(body).exchange()
-        assertThat(result).hasStatus(HttpStatus.CREATED)
-        return JsonPath.read<Number>(result.body(), "$.id").toLong()
-    }
-
     private fun cancel(id: Any): MvcTestResult = mockMvc.post().uri("/orders/$id/cancel").exchange()
 
     private fun confirm(id: Any): MvcTestResult = mockMvc.post().uri("/orders/$id/confirm").exchange()
@@ -77,31 +71,11 @@ class CancelOrderApiTest {
 
     private fun at(instant: String) = clock.setTo(Instant.parse(instant))
 
-    private fun MvcTestResult.body(): String = response.contentAsString
-
-    private fun MvcTestResult.json(path: String): Any? = JsonPath.read(body(), path)
-
-    private fun assertProblem(result: MvcTestResult, status: HttpStatus, code: String) {
-        assertThat(result).hasStatus(status)
-        assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(status.value())
-        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo(code)
-        assertThat(result).bodyJson().extractingPath("$.title").asString().isNotBlank()
-        assertThat(result).bodyJson().extractingPath("$.detail").asString().isNotBlank()
-        assertThat(result.body()).doesNotContain("Exception", "com.carbookr", "org.springframework", "tools.jackson", "SQL", "trace")
-    }
-
     private data class StoredOrder(val status: Any?, val cancellationReason: Any?, val reservationExpiresAt: Instant?, val version: Any?)
 
     /** Reads the order row directly in the database, in another transaction than the request. */
     private fun storedOrder(orderId: Long): StoredOrder = data.orderRow(orderId).let {
-        val deadline = when (val value = it["reservation_expires_at"]) {
-            null -> null
-            is OffsetDateTime -> value.toInstant()
-            is Timestamp -> value.toInstant()
-            else -> error("unexpected type ${value::class}")
-        }
-        StoredOrder(it["status"], it["cancellation_reason"], deadline, it["version"])
+        StoredOrder(it["status"], it["cancellation_reason"], storedInstant(it["reservation_expires_at"]), it["version"])
     }
 
     // --- Nominal cancellation (L1, L3, A5) ------------------------------------------------------------------------
@@ -111,7 +85,7 @@ class CancelOrderApiTest {
         val customer = data.createCustomer("PREMIUM")
         val productA = data.createProduct("40.00", "0.500", stock = 10)
         val productB = data.createProduct("25.00", "0.300", stock = 5)
-        val orderId = createOrder(customer, productB to 1, productA to 2)
+        val orderId = mockMvc.createOrder(customer, productB to 1, productA to 2)
         assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(8, 4)
         at("2026-12-15T10:05:00Z")
 
@@ -149,7 +123,7 @@ class CancelOrderApiTest {
     fun `CA2 a confirmed order is cancelled and its stock is given back`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 3)
+        val orderId = mockMvc.createOrder(customer, product to 3)
         at("2026-12-15T10:05:00Z")
         assertThat(confirm(orderId)).hasStatus(HttpStatus.OK)
         assertThat(data.stockOf(product)).isEqualTo(7)
@@ -169,7 +143,7 @@ class CancelOrderApiTest {
     fun `CA3 a cancellation at 23 h 59 min 59,999999 s is accepted`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 2)
+        val orderId = mockMvc.createOrder(customer, product to 2)
         at("2026-12-16T09:59:59.999999Z")
 
         val result = cancel(orderId)
@@ -184,7 +158,7 @@ class CancelOrderApiTest {
     fun `CA3 a cancellation at exactly 24 hours is a 409 CANCELLATION_WINDOW_EXPIRED and nothing is written`(confirmed: Boolean) {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 2)
+        val orderId = mockMvc.createOrder(customer, product to 2)
         if (confirmed) {
             at("2026-12-15T10:05:00Z")
             assertThat(confirm(orderId)).hasStatus(HttpStatus.OK)
@@ -212,7 +186,7 @@ class CancelOrderApiTest {
     fun `CA4 a pending order past its reservation is cancelled by its customer, and its stock given back only once`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 3)
+        val orderId = mockMvc.createOrder(customer, product to 3)
         at("2026-12-15T10:20:00Z")
 
         val first = cancel(orderId)
@@ -235,8 +209,8 @@ class CancelOrderApiTest {
         val customer = data.createCustomer("STANDARD")
         val productA = data.createProduct("10.00", "0.100", stock = 10)
         val productB = data.createProduct("10.00", "0.100", stock = 10)
-        val byCustomer = createOrder(customer, productA to 2)
-        val byJob = createOrder(customer, productB to 2)
+        val byCustomer = mockMvc.createOrder(customer, productA to 2)
+        val byJob = mockMvc.createOrder(customer, productB to 2)
         at("2026-12-15T10:05:00Z")
         assertThat(cancel(byCustomer)).hasStatus(HttpStatus.OK)
         data.cancelOrderAndReleaseStock(byJob, "RESERVATION_EXPIRED")
@@ -273,7 +247,7 @@ class CancelOrderApiTest {
     fun `CA6 an invalid order id is a 400 VALIDATION_ERROR on the field id`(id: String, message: String) {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 1)
+        val orderId = mockMvc.createOrder(customer, product to 1)
         at("2026-12-15T10:05:00Z")
 
         val result = mockMvc.post().uri("/orders/$id/cancel").header(HttpHeaders.ACCEPT_LANGUAGE, "fr-FR").exchange()
@@ -289,7 +263,7 @@ class CancelOrderApiTest {
     fun `CA6 an unknown order is a 404 ORDER_NOT_FOUND, an unsupported method a 405, an unknown route a 404 NOT_FOUND`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 1)
+        val orderId = mockMvc.createOrder(customer, product to 1)
         at("2026-12-15T10:05:00Z")
 
         for (unknownId in listOf(Long.MAX_VALUE, orderId + 1_000_000)) {
@@ -314,7 +288,7 @@ class CancelOrderApiTest {
     fun `CA7 confirming an order cancelled by its customer is a 409 INVALID_ORDER_STATUS, even after 15 minutes`(now: String) {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val orderId = createOrder(customer, product to 1)
+        val orderId = mockMvc.createOrder(customer, product to 1)
         at("2026-12-15T10:05:00Z")
         val cancelled = cancel(orderId)
         assertThat(cancelled).hasStatus(HttpStatus.OK)
@@ -338,7 +312,7 @@ class CancelOrderApiTest {
         val customer = data.createCustomer("PREMIUM")
         val productA = data.createProduct("40.00", "0.500", stock = 10)
         val productB = data.createProduct("25.00", "0.300", stock = 5)
-        val orderId = createOrder(customer, productB to 1, productA to 2)
+        val orderId = mockMvc.createOrder(customer, productB to 1, productA to 2)
         at("2026-12-15T10:05:00Z")
 
         SqlStatementRecorder.clear()
@@ -363,7 +337,7 @@ class CancelOrderApiTest {
     fun `CTT-19 CA5 a cancellation of a single product order runs 4 statements, the order updated last`() {
         val customer = data.createCustomer("PREMIUM")
         val productA = data.createProduct("40.00", "0.500", stock = 10)
-        val orderId = createOrder(customer, productA to 2)
+        val orderId = mockMvc.createOrder(customer, productA to 2)
         at("2026-12-15T10:05:00Z")
 
         SqlStatementRecorder.clear()

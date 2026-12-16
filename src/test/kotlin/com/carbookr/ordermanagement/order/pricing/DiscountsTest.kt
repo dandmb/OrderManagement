@@ -15,8 +15,12 @@ class DiscountsTest {
         "80.00,  PREMIUM,  4.00",
         "80.00,  VIP,      8.00",
         "200.00, VIP,      20.00",
+        "10.10,  PREMIUM,  0.51", // 0.505 -> 0.51 (CA26)
+        "97.50,  PREMIUM,  4.88", // 4.875 -> 4.88 (CA28)
+        "105.26, PREMIUM,  5.26", // 5.263 -> 5.26 (CA6)
+        "111.12, VIP,      11.11", // 11.112 -> 11.11 (CA9b)
     )
-    fun `customer discount applies the rate of the customer status to the subtotal`(
+    fun `customer discount applies the rate of the customer status to the subtotal, rounded to the cent half up`(
         subtotal: String,
         status: CustomerStatus,
         expected: String,
@@ -32,32 +36,14 @@ class DiscountsTest {
         "100.20, 5.01",
         "180.00, 9.00",
         "144.00, 7.20",
-    )
-    fun `volume discount is 5 percent only when the amount after customer discount is strictly above 100`(
-        amountAfterCustomerDiscount: String,
-        expected: String,
-    ) {
-        assertThat(Discounts.volumeDiscount(BigDecimal(amountAfterCustomerDiscount))).isEqualTo(BigDecimal(expected))
-    }
-
-    @ParameterizedTest(name = "{1} on {0} -> {2}")
-    @CsvSource(
-        "10.10,  PREMIUM, 0.51", // 0.505 -> 0.51 (CA26)
-        "97.50,  PREMIUM, 4.88", // 4.875 -> 4.88 (CA28)
-        "105.26, PREMIUM, 5.26", // 5.263 -> 5.26 (CA6)
-        "111.12, VIP,     11.11", // 11.112 -> 11.11 (CA9b)
-    )
-    fun `customer discount is rounded to the cent half up`(subtotal: String, status: CustomerStatus, expected: String) {
-        assertThat(Discounts.customerDiscount(BigDecimal(subtotal), status)).isEqualTo(BigDecimal(expected))
-    }
-
-    @ParameterizedTest(name = "after customer discount {0} -> {1}")
-    @CsvSource(
         "100.10, 5.01", // 5.005 -> 5.01 (CA27)
         "100.01, 5.00", // 5.0005 -> 5.00 (CA5)
         "150.01, 7.50", // 7.5005 -> 7.50 (CA16)
     )
-    fun `volume discount is rounded to the cent half up`(amountAfterCustomerDiscount: String, expected: String) {
+    fun `volume discount is 5 percent only when the amount after customer discount is strictly above 100, rounded half up`(
+        amountAfterCustomerDiscount: String,
+        expected: String,
+    ) {
         assertThat(Discounts.volumeDiscount(BigDecimal(amountAfterCustomerDiscount))).isEqualTo(BigDecimal(expected))
     }
 }

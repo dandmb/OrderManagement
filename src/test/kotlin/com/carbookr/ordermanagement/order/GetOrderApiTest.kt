@@ -4,6 +4,10 @@ import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
+import com.carbookr.ordermanagement.support.assertProblem
+import com.carbookr.ordermanagement.support.body
+import com.carbookr.ordermanagement.support.orderId
+import com.carbookr.ordermanagement.support.postOrderCreated
 import com.jayway.jsonpath.JsonPath
 import jakarta.persistence.EntityManagerFactory
 import org.assertj.core.api.Assertions.assertThat
@@ -59,20 +63,7 @@ class GetOrderApiTest {
     @AfterEach
     fun tearDown() = data.deleteCreated()
 
-    private fun postOrder(customerId: Long, vararg lines: Pair<Long, Int>): MvcTestResult {
-        val body = """{"customerId":$customerId,"shippingZone":"FRANCE","lines":[${
-            lines.joinToString(",") { (productId, quantity) -> """{"productId":$productId,"quantity":$quantity}""" }
-        }]}"""
-        val result = mockMvc.post().uri("/orders").contentType(MediaType.APPLICATION_JSON).content(body).exchange()
-        assertThat(result).hasStatus(HttpStatus.CREATED)
-        return result
-    }
-
     private fun getOrder(id: Any): MvcTestResult = mockMvc.get().uri("/orders/$id").exchange()
-
-    private fun MvcTestResult.body(): String = response.contentAsString
-
-    private fun MvcTestResult.orderId(): Long = JsonPath.read<Number>(body(), "$.id").toLong()
 
     // --- Nominal read --------------------------------------------------------------------------------------------
 
@@ -82,7 +73,7 @@ class GetOrderApiTest {
         val customer = data.createCustomer("PREMIUM")
         val productA = data.createProduct("40.00", "0.500", stock = 10)
         val productB = data.createProduct("25.00", "0.300", stock = 5)
-        val created = postOrder(customer, productB to 1, productA to 2)
+        val created = mockMvc.postOrderCreated(customer, productB to 1, productA to 2)
 
         val result = mockMvc.get().uri(checkNotNull(created.response.getHeader("Location"))).exchange()
 
@@ -144,7 +135,7 @@ class GetOrderApiTest {
     fun `the customer status, prices, weights and amounts are read as stored, never recomputed`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("20.00", "0.500", stock = 10)
-        val created = postOrder(customer, product to 1)
+        val created = mockMvc.postOrderCreated(customer, product to 1)
         data.updateCustomerStatus(customer, "VIP")
         data.updateProduct(product, "30.00", "1.500")
 
@@ -163,21 +154,11 @@ class GetOrderApiTest {
 
     // --- Errors ---------------------------------------------------------------------------------------------------
 
-    private fun assertProblem(result: MvcTestResult, status: HttpStatus, code: String) {
-        assertThat(result).hasStatus(status)
-        assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(status.value())
-        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo(code)
-        assertThat(result).bodyJson().extractingPath("$.title").asString().isNotBlank()
-        assertThat(result).bodyJson().extractingPath("$.detail").asString().isNotBlank()
-        assertThat(result.body()).doesNotContain("Exception", "com.carbookr", "org.springframework", "tools.jackson", "SQL", "trace")
-    }
-
     @Test
     fun `an unknown order is a 404 ORDER_NOT_FOUND naming the order id`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 5)
-        val created = postOrder(customer, product to 1)
+        val created = mockMvc.postOrderCreated(customer, product to 1)
 
         for (unknownId in listOf(Long.MAX_VALUE, created.orderId() + 1_000_000)) {
             val result = getOrder(unknownId)
@@ -211,7 +192,7 @@ class GetOrderApiTest {
     fun `an unknown route is a 404 NOT_FOUND and an unsupported method a 405, the order being unchanged`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 5)
-        val created = postOrder(customer, product to 1)
+        val created = mockMvc.postOrderCreated(customer, product to 1)
 
         assertProblem(getOrder("${created.orderId()}/unknown"), HttpStatus.NOT_FOUND, "NOT_FOUND")
         assertProblem(
@@ -228,8 +209,8 @@ class GetOrderApiTest {
     fun `reading an order runs the same small number of SQL statements whatever its number of lines`() {
         val customer = data.createCustomer("STANDARD")
         val products = (1..20).map { data.createProduct("10.00", "0.100", stock = 5) }
-        val oneLine = postOrder(customer, products.first() to 1).orderId()
-        val twentyLines = postOrder(customer, *products.map { it to 1 }.toTypedArray()).orderId()
+        val oneLine = mockMvc.postOrderCreated(customer, products.first() to 1).orderId()
+        val twentyLines = mockMvc.postOrderCreated(customer, *products.map { it to 1 }.toTypedArray()).orderId()
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
 
         statistics.clear()

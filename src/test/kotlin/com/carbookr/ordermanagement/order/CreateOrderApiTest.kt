@@ -4,6 +4,11 @@ import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
+import com.carbookr.ordermanagement.support.assertProblem
+import com.carbookr.ordermanagement.support.body
+import com.carbookr.ordermanagement.support.orderId
+import com.carbookr.ordermanagement.support.orderJson
+import com.carbookr.ordermanagement.support.postOrder
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -18,7 +23,6 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
-import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
@@ -51,18 +55,6 @@ class CreateOrderApiTest {
     @AfterEach
     fun tearDown() = data.deleteCreated()
 
-    private fun postOrder(body: String): MvcTestResult =
-        mockMvc.post().uri("/orders").contentType(MediaType.APPLICATION_JSON).content(body).exchange()
-
-    private fun orderBody(customerId: Long, vararg lines: Pair<Long, Int>, zone: String = "FRANCE") =
-        """{"customerId":$customerId,"shippingZone":"$zone","lines":[${
-            lines.joinToString(",") { (productId, quantity) -> """{"productId":$productId,"quantity":$quantity}""" }
-        }]}"""
-
-    private fun MvcTestResult.body(): String = response.contentAsString
-
-    private fun MvcTestResult.orderId(): Long = JsonPath.read<Number>(body(), "$.id").toLong()
-
     // --- Nominal creation ---------------------------------------------------------------------------------------
 
     @Test
@@ -71,7 +63,7 @@ class CreateOrderApiTest {
         val productA = data.createProduct("40.00", "0.500", stock = 10)
         val productB = data.createProduct("25.00", "0.300", stock = 5)
 
-        val result = postOrder(orderBody(customer, productB to 1, productA to 2))
+        val result = mockMvc.postOrder(orderJson(customer, productB to 1, productA to 2))
 
         assertThat(result).hasStatus(HttpStatus.CREATED)
         assertThat(result).bodyJson().isLenientlyEqualTo(
@@ -104,7 +96,7 @@ class CreateOrderApiTest {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 3)
 
-        val result = postOrder(orderBody(customer, product to 1))
+        val result = mockMvc.postOrder(orderJson(customer, product to 1))
 
         assertThat(result.response.getHeader("Location"))
             .startsWith("http")
@@ -116,7 +108,7 @@ class CreateOrderApiTest {
         val customer = data.createCustomer("VIP")
         val product = data.createProduct("200.00", "3.000", stock = 5)
 
-        val body = postOrder(orderBody(customer, product to 1)).body()
+        val body = mockMvc.postOrder(orderJson(customer, product to 1)).body()
 
         assertThat(body).contains(
             "\"unitPrice\":200.00",
@@ -136,7 +128,7 @@ class CreateOrderApiTest {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 3)
 
-        val result = postOrder(orderBody(customer, product to 1))
+        val result = mockMvc.postOrder(orderJson(customer, product to 1))
 
         assertThat(result).bodyJson().extractingPath("$.createdAt").isEqualTo("2027-03-01T23:50:37Z")
         assertThat(result).bodyJson().extractingPath("$.reservationExpiresAt").isEqualTo("2027-03-02T00:05:37Z")
@@ -148,7 +140,7 @@ class CreateOrderApiTest {
         val productA = data.createProduct("40.00", "0.500", stock = 10)
         val productB = data.createProduct("25.00", "0.300", stock = 5)
 
-        val orderId = postOrder(orderBody(customer, productA to 2, productB to 1)).orderId()
+        val orderId = mockMvc.postOrder(orderJson(customer, productA to 2, productB to 1)).orderId()
 
         val row = data.orderRow(orderId)
         assertThat(row["status"]).isEqualTo("PENDING")
@@ -175,7 +167,7 @@ class CreateOrderApiTest {
         val productB = data.createProduct("5.00", "0.100", stock = 4)
         val untouched = data.createProduct("7.00", "0.100", stock = 6)
 
-        val result = postOrder(orderBody(customer, productA to 3, productB to 1))
+        val result = mockMvc.postOrder(orderJson(customer, productA to 3, productB to 1))
 
         assertThat(result).hasStatus(HttpStatus.CREATED)
         assertThat(listOf(productA, productB, untouched).map(data::stockOf)).containsExactly(7, 3, 6)
@@ -185,10 +177,10 @@ class CreateOrderApiTest {
     fun `two identical requests create two distinct orders and reserve the stock twice`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
-        val body = orderBody(customer, product to 2)
+        val body = orderJson(customer, product to 2)
 
-        val first = postOrder(body)
-        val second = postOrder(body)
+        val first = mockMvc.postOrder(body)
+        val second = mockMvc.postOrder(body)
 
         assertThat(first).hasStatus(HttpStatus.CREATED)
         assertThat(second).hasStatus(HttpStatus.CREATED)
@@ -201,12 +193,12 @@ class CreateOrderApiTest {
     fun `the customer status, prices and weights are copied at creation and never recomputed`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("20.00", "0.500", stock = 10)
-        val body = orderBody(customer, product to 1)
+        val body = orderJson(customer, product to 1)
 
-        val first = postOrder(body)
+        val first = mockMvc.postOrder(body)
         data.updateCustomerStatus(customer, "VIP")
         data.updateProduct(product, "30.00", "1.500")
-        val second = postOrder(body)
+        val second = mockMvc.postOrder(body)
 
         assertThat(first).bodyJson().extractingPath("$.customer.status").isEqualTo("STANDARD")
         assertThat(first).bodyJson().extractingPath("$.amount.total").isEqualTo(20.00)
@@ -222,17 +214,6 @@ class CreateOrderApiTest {
 
     // --- Stock ---------------------------------------------------------------------------------------------------
 
-    private fun assertProblem(result: MvcTestResult, status: HttpStatus, code: String) {
-        assertThat(result).hasStatus(status)
-        assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
-        assertThat(result.response.getHeader("Location")).isNull()
-        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(status.value())
-        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo(code)
-        assertThat(result).bodyJson().extractingPath("$.title").asString().isNotBlank()
-        assertThat(result).bodyJson().extractingPath("$.detail").asString().isNotBlank()
-        assertThat(result.body()).doesNotContain("Exception", "com.carbookr", "org.springframework", "tools.jackson", "SQL", "trace")
-    }
-
     private fun assertInsufficientStock(result: MvcTestResult, productId: Long, requested: Int, available: Int) {
         assertProblem(result, HttpStatus.CONFLICT, "INSUFFICIENT_STOCK")
         assertThat(result).bodyJson().extractingPath("$.productId").asNumber().isEqualTo(productId.toInt())
@@ -245,7 +226,7 @@ class CreateOrderApiTest {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 5)
 
-        val result = postOrder(orderBody(customer, product to 6))
+        val result = mockMvc.postOrder(orderJson(customer, product to 6))
 
         assertInsufficientStock(result, product, requested = 6, available = 5)
         assertThat(data.stockOf(product)).isEqualTo(5)
@@ -257,8 +238,8 @@ class CreateOrderApiTest {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 5)
 
-        val first = postOrder(orderBody(customer, product to 5))
-        val second = postOrder(orderBody(customer, product to 1))
+        val first = mockMvc.postOrder(orderJson(customer, product to 5))
+        val second = mockMvc.postOrder(orderJson(customer, product to 1))
 
         assertThat(first).hasStatus(HttpStatus.CREATED)
         assertInsufficientStock(second, product, requested = 1, available = 0)
@@ -273,7 +254,7 @@ class CreateOrderApiTest {
         val productB = data.createProduct("10.00", "0.100", stock = 3)
         val productC = data.createProduct("10.00", "0.100", stock = 7)
 
-        val result = postOrder(orderBody(customer, productC to 8, productB to 4, productA to 2))
+        val result = mockMvc.postOrder(orderJson(customer, productC to 8, productB to 4, productA to 2))
 
         assertInsufficientStock(result, productB, requested = 4, available = 3)
         assertThat(listOf(productA, productB, productC).map(data::stockOf)).containsExactly(10, 3, 7)
@@ -287,7 +268,7 @@ class CreateOrderApiTest {
         val product = data.createProduct("10.00", "0.100", stock = 10)
         val unknownCustomer = data.createCustomer("STANDARD") + 1_000_000
 
-        val result = postOrder(orderBody(unknownCustomer, product to 1))
+        val result = mockMvc.postOrder(orderJson(unknownCustomer, product to 1))
 
         assertProblem(result, HttpStatus.UNPROCESSABLE_CONTENT, "UNKNOWN_CUSTOMER")
         assertThat(result).bodyJson().extractingPath("$.customerId").asNumber().isEqualTo(unknownCustomer.toInt())
@@ -301,7 +282,7 @@ class CreateOrderApiTest {
         val product = data.createProduct("10.00", "0.100", stock = 10)
         val unknownProduct = product + 1_000_000
 
-        val result = postOrder(orderBody(customer, product to 2, unknownProduct to 1))
+        val result = mockMvc.postOrder(orderJson(customer, product to 2, unknownProduct to 1))
 
         assertProblem(result, HttpStatus.UNPROCESSABLE_CONTENT, "UNKNOWN_PRODUCT")
         assertThat(result).bodyJson().extractingPath("$.productId").asNumber().isEqualTo(unknownProduct.toInt())
@@ -315,7 +296,7 @@ class CreateOrderApiTest {
         val product = data.createProduct("10.00", "0.100", stock = 1)
         val unknownCustomer = data.createCustomer("STANDARD") + 1_000_000
 
-        val result = postOrder(orderBody(unknownCustomer, product to 5, product + 1_000_000 to 1))
+        val result = mockMvc.postOrder(orderJson(unknownCustomer, product to 5, product + 1_000_000 to 1))
 
         assertProblem(result, HttpStatus.UNPROCESSABLE_CONTENT, "UNKNOWN_CUSTOMER")
     }
@@ -325,7 +306,7 @@ class CreateOrderApiTest {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 1)
 
-        val result = postOrder(orderBody(customer, product to 5, product + 1_000_000 to 1))
+        val result = mockMvc.postOrder(orderJson(customer, product to 5, product + 1_000_000 to 1))
 
         assertProblem(result, HttpStatus.UNPROCESSABLE_CONTENT, "UNKNOWN_PRODUCT")
         assertThat(data.stockOf(product)).isEqualTo(1)
@@ -350,7 +331,7 @@ class CreateOrderApiTest {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
 
-        val result = postOrder(template.replace("{K}", "$customer").replace("{A}", "$product"))
+        val result = mockMvc.postOrder(template.replace("{K}", "$customer").replace("{A}", "$product"))
 
         assertValidationError(result, field)
         assertThat(data.stockOf(product)).isEqualTo(10)
@@ -362,7 +343,7 @@ class CreateOrderApiTest {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
 
-        val result = postOrder(orderBody(customer, product to 1, product to 2))
+        val result = mockMvc.postOrder(orderJson(customer, product to 1, product to 2))
 
         assertValidationError(result, "lines")
         assertThat(result).bodyJson().extractingPath("$.detail").asString().contains("$product")
@@ -372,7 +353,7 @@ class CreateOrderApiTest {
 
     @Test
     fun `a malformed JSON body is refused with 400 VALIDATION_ERROR`() {
-        val result = postOrder("""{"customerId": 1, "lines": [""")
+        val result = mockMvc.postOrder("""{"customerId": 1, "lines": [""")
 
         assertProblem(result, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR")
         assertThat(result).bodyJson().extractingPath("$.errors").asArray().isNotNull()
@@ -380,7 +361,7 @@ class CreateOrderApiTest {
 
     @Test
     fun `every invalid field is reported at once`() {
-        val result = postOrder("""{"lines":[{"productId":0,"quantity":0}]}""")
+        val result = mockMvc.postOrder("""{"lines":[{"productId":0,"quantity":0}]}""")
 
         assertThat(JsonPath.read<List<String>>(result.body(), "$.errors[*].field"))
             .containsExactlyInAnyOrder("customerId", "shippingZone", "lines[0].productId", "lines[0].quantity")
@@ -390,7 +371,7 @@ class CreateOrderApiTest {
     fun `an invalid request takes precedence over an unknown customer`() {
         val unknownCustomer = data.createCustomer("STANDARD") + 1_000_000
 
-        val result = postOrder("""{"customerId":$unknownCustomer,"shippingZone":"FRANCE","lines":[]}""")
+        val result = mockMvc.postOrder("""{"customerId":$unknownCustomer,"shippingZone":"FRANCE","lines":[]}""")
 
         assertValidationError(result, "lines")
     }

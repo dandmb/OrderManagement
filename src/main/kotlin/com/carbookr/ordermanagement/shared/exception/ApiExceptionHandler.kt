@@ -10,7 +10,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.validation.BindException
-import org.springframework.validation.FieldError as SpringFieldError
+import org.springframework.validation.FieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -24,32 +24,25 @@ import tools.jackson.databind.exc.MismatchedInputException
 @RestControllerAdvice
 class ApiExceptionHandler : ResponseEntityExceptionHandler() {
 
-    /** One invalid field of the request. */
-    data class FieldError(val field: String, val message: String)
+    /** One invalid field of the request, rendered as `{"field": ..., "message": ...}`. */
+    data class InvalidField(val field: String, val message: String)
 
     @ExceptionHandler(BusinessException::class)
-    fun handleBusinessException(exception: BusinessException): ResponseEntity<ProblemDetail> {
-        val problem = ProblemDetail.forStatusAndDetail(exception.status, exception.message)
-        problem.setProperty(CODE, exception.code)
-        exception.properties.forEach(problem::setProperty)
-        return ResponseEntity.status(exception.status).body(problem)
-    }
+    fun handleBusinessException(exception: BusinessException): ResponseEntity<Any> =
+        problem(exception.status, exception.code, exception.message, exception.properties)
 
     /**
-     * `@Version` conflict detected at commit: another request modified the same row meanwhile (A13, C18).
-     * Safety net only (C20-W4): confirmation, cancellation and the expiry job lock the order when they read it, so no
-     * known path produces this conflict any more.
-     * The message says "the order" because Order is the only versioned entity today: adapt it if another gets `@Version`.
+     * `@Version` conflict (A13, C18). Safety net: confirmation, cancellation and the expiry job lock the order (C20),
+     * so no known path produces this conflict. Says "the order": Order is the only versioned entity.
      */
     @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
-    fun handleOptimisticLockingFailure(exception: ObjectOptimisticLockingFailureException): ResponseEntity<ProblemDetail> {
+    fun handleOptimisticLockingFailure(exception: ObjectOptimisticLockingFailureException): ResponseEntity<Any> {
         logger.warn("Concurrent modification of ${exception.persistentClassName} ${exception.identifier}")
-        val problem = ProblemDetail.forStatusAndDetail(
+        return problem(
             HttpStatus.CONFLICT,
+            "CONCURRENT_MODIFICATION",
             "The order was modified by another request at the same time: reload it and try again.",
         )
-        problem.setProperty(CODE, "CONCURRENT_MODIFICATION")
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem)
     }
 
     override fun handleMethodArgumentNotValid(
@@ -61,15 +54,11 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
 
     /** Inputs bound and validated by a controller itself, e.g. `GET /customers/{id}/orders` (C14). */
     @ExceptionHandler(BindException::class)
-    fun handleBindException(ex: BindException): ResponseEntity<Any> {
-        val errors = ex.bindingResult.fieldErrors
-            .map { FieldError(it.field, fieldErrorMessage(it)) }
-            .sortedWith(compareBy(FieldError::field, FieldError::message))
-        return validationError(errors)
-    }
+    fun handleBindException(ex: BindException): ResponseEntity<Any> =
+        validationError(ex.bindingResult.fieldErrors.map { InvalidField(it.field, fieldErrorMessage(it)) })
 
     /** A value that could not be converted (e.g. `?page=abc`) gets a fixed message: the default one is technical. */
-    private fun fieldErrorMessage(error: SpringFieldError): String =
+    private fun fieldErrorMessage(error: FieldError): String =
         if (error.isBindingFailure && error.contains(TypeMismatchException::class.java)) {
             invalidValueMessage(error.unwrap(TypeMismatchException::class.java).requiredType)
         } else {
@@ -82,15 +71,13 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         headers: HttpHeaders,
         status: HttpStatusCode,
         request: WebRequest,
-    ): ResponseEntity<Any> {
-        val errors = ex.parameterValidationResults
-            .flatMap { result ->
+    ): ResponseEntity<Any> =
+        validationError(
+            ex.parameterValidationResults.flatMap { result ->
                 val field = result.methodParameter.parameterName ?: "value"
-                result.resolvableErrors.map { FieldError(field, it.defaultMessage ?: "is invalid") }
-            }
-            .sortedWith(compareBy(FieldError::field, FieldError::message))
-        return validationError(errors)
-    }
+                result.resolvableErrors.map { InvalidField(field, it.defaultMessage ?: "is invalid") }
+            },
+        )
 
     /** URL parameter that cannot be converted, e.g. `GET /orders/abc` or an id beyond BIGINT (C13). */
     override fun handleTypeMismatch(
@@ -99,15 +86,13 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         status: HttpStatusCode,
         request: WebRequest,
     ): ResponseEntity<Any> =
-        validationError(listOf(FieldError(ex.propertyName ?: "value", invalidValueMessage(ex.requiredType))))
+        validationError(listOf(InvalidField(ex.propertyName ?: "value", invalidValueMessage(ex.requiredType))))
 
     /** Unexpected error: logged with its stack trace, answered without any technical detail (C12). */
     @ExceptionHandler(Exception::class)
-    fun handleUnexpectedException(exception: Exception): ResponseEntity<ProblemDetail> {
+    fun handleUnexpectedException(exception: Exception): ResponseEntity<Any> {
         logger.error("Unexpected error", exception)
-        val problem = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred")
-        problem.setProperty(CODE, "INTERNAL_ERROR")
-        return ResponseEntity.internalServerError().body(problem)
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "An unexpected error occurred")
     }
 
     /**
@@ -126,10 +111,12 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         return super.createResponseEntity(body, headers, statusCode, request)
     }
 
-    private fun codeOf(statusCode: HttpStatusCode): String = when {
-        statusCode.value() == HttpStatus.BAD_REQUEST.value() -> "VALIDATION_ERROR"
-        else -> HttpStatus.resolve(statusCode.value())?.name ?: "HTTP_${statusCode.value()}"
-    }
+    private fun codeOf(statusCode: HttpStatusCode): String =
+        if (statusCode.value() == HttpStatus.BAD_REQUEST.value()) {
+            "VALIDATION_ERROR"
+        } else {
+            HttpStatus.resolve(statusCode.value())?.name ?: "HTTP_${statusCode.value()}"
+        }
 
     /** Malformed JSON or a value of the wrong type: the field is located from the parsing path, never echoed raw. */
     override fun handleHttpMessageNotReadable(
@@ -140,23 +127,34 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     ): ResponseEntity<Any> {
         val cause = ex.cause
         val errors = if (cause is MismatchedInputException && cause.path.isNotEmpty()) {
-            listOf(FieldError(fieldPath(cause.path), invalidValueMessage(cause.targetType)))
+            listOf(InvalidField(fieldPath(cause.path), invalidValueMessage(cause.targetType)))
         } else {
             emptyList()
         }
         return validationError(errors, fallbackDetail = "Malformed JSON request")
     }
 
-    private fun validationError(errors: List<FieldError>, fallbackDetail: String = "Invalid request"): ResponseEntity<Any> {
-        val detail = if (errors.isEmpty()) {
+    /** 400 listing the invalid fields, sorted so that the response does not depend on the validation order. */
+    private fun validationError(errors: List<InvalidField>, fallbackDetail: String = "Invalid request"): ResponseEntity<Any> {
+        val sorted = errors.sortedWith(compareBy(InvalidField::field, InvalidField::message))
+        val detail = if (sorted.isEmpty()) {
             fallbackDetail
         } else {
-            "Invalid request: " + errors.joinToString("; ") { "${it.field} ${it.message}" }
+            "Invalid request: " + sorted.joinToString("; ") { "${it.field} ${it.message}" }
         }
-        val problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
-        problem.setProperty(CODE, "VALIDATION_ERROR")
-        problem.setProperty("errors", errors)
-        return ResponseEntity.badRequest().body(problem)
+        return problem(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", detail, mapOf("errors" to sorted))
+    }
+
+    private fun problem(
+        status: HttpStatusCode,
+        code: String,
+        detail: String?,
+        properties: Map<String, Any> = emptyMap(),
+    ): ResponseEntity<Any> {
+        val problem = ProblemDetail.forStatusAndDetail(status, detail)
+        problem.setProperty(CODE, code)
+        properties.forEach(problem::setProperty)
+        return ResponseEntity.status(status).body(problem)
     }
 
     private fun fieldPath(path: List<JacksonException.Reference>): String =
@@ -165,8 +163,7 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         }.removePrefix(".")
 
     private fun invalidValueMessage(targetType: Class<*>?): String = when {
-        targetType == null -> "has an invalid value"
-        targetType.isEnum -> "must be one of ${targetType.enumConstants.joinToString(", ", "[", "]")}"
+        targetType?.isEnum == true -> "must be one of ${targetType.enumConstants.joinToString(", ", "[", "]")}"
         targetType in INTEGER_TYPES -> "must be an integer"
         else -> "has an invalid value"
     }
