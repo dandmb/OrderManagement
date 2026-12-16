@@ -27,7 +27,7 @@ Périmètre : `POST /orders/{id}/cancel` (sans corps), la transition `Order.canc
 | C16-L4 | PENDING dont la réservation (15 min) est échue mais non traitée par le job → annulation acceptée (`CUSTOMER_REQUEST`), stock rendu une seule fois. |
 | C16-L5 | `Order.cancel(now)` vérifie avant toute modification ; le service rend ensuite le stock dans la même transaction (`@Transactional` ordinaire). `StockService.release` : transaction obligatoire, lignes par `productId` croissant, incrément SQL. Un refus n'écrit rien. |
 | C16-L6 | Messages `detail` exacts (section 3). |
-| C16-L7 | Conflit de version → 409 `CONCURRENT_MODIFICATION` (existant) ; le stock n'est rendu qu'une fois (la transaction perdante est annulée). |
+| C16-L7 | Conflit de version → 409 `CONCURRENT_MODIFICATION` (existant) ; le stock n'est rendu qu'une fois (la transaction perdante est annulée).  *(Révisé par C20 : verrou pris à la lecture de la commande, `flush` retiré.)* |
 | C16-L8 | Collection Postman enrichie ; CA8 de CTT-10 rejoué par l'API (ici CA7). |
 | C10, C13, C15b | Contrat de réponse inchangé hormis les valeurs ; `reservationExpiresAt` et `cancellationReason` toujours présents ; montants, prix, poids et statut client jamais recalculés ; propriétés d'erreur `orderId` (+ `currentStatus` pour `INVALID_ORDER_STATUS`). |
 | C11, C12 | `ProblemDetail` + `code`, `detail` en anglais, aucune trace technique, aucune 500. |
@@ -101,6 +101,8 @@ Périmètre : `POST /orders/{id}/cancel` (sans corps), la transition `Order.canc
 - Given l'horloge à **10:00:00Z** ; un client K STANDARD ; un produit A (prix 10,00 ; poids 0,100 kg ; stock 10) ; une commande `[ { idA, 1 } ]` (stock **9**) annulée par `POST /orders/{id}/cancel` à **10:05:00Z** (200, stock **10**)
 - When `POST /orders/{id}/confirm` à **10:06:00Z** (cas a), puis à **10:30:00Z** (cas b, après l'échéance d'origine)
 - Then dans les deux cas **409** `INVALID_ORDER_STATUS` (et **non** `RESERVATION_EXPIRED`) ; `orderId` = `{idO}` ; `currentStatus` = `CANCELLED` ; `detail` = `Order {idO} is CANCELLED: only a PENDING order can be confirmed.` ; commande inchangée (`CANCELLED`, `CUSTOMER_REQUEST`, échéance `null`) ; stock A = **10**.
+
+> **CA8 et CA9 remplacés par CTT-19 (2026-12-16, décision C20)** : l'annulation verrouille la commande dès sa lecture ; chaque cas de concurrence n'a plus qu'un seul résultat (CTT-19 CA1 à CA3), sans `CONCURRENT_MODIFICATION`.
 
 **CA8 — Deux annulations simultanées : une 200, l'autre 409, stock rendu une seule fois**
 - Given l'horloge à **10:00:00Z** ; un client K STANDARD ; un produit A (prix 10,00 ; poids 0,100 kg ; stock 10) ; une commande `[ { idA, 2 } ]` (stock A = **8**) ; l'horloge à **10:05:00Z** ; deux threads lancent `POST /orders/{id}/cancel` simultanément (départ synchronisé, test répété sur plusieurs commandes)

@@ -331,27 +331,51 @@ class CancelOrderApiTest {
         assertThat(data.stockOf(product)).isEqualTo(10)
     }
 
-    // --- Performance and lock order (L5, L7) ----------------------------------------------------------------------
+    // --- Performance and lock order (L5, CTT-19 CA5) ------------------------------------------------------------
 
-    @ParameterizedTest(name = "{0} product(s)")
-    @ValueSource(ints = [1, 3])
-    fun `a cancellation runs one SELECT, one UPDATE of the order, then one UPDATE per product`(productCount: Int) {
-        val customer = data.createCustomer("STANDARD")
-        val products = (1..productCount).map { data.createProduct("10.00", "0.100", stock = 5) }
-        val orderId = createOrder(customer, *products.map { it to 1 }.toTypedArray())
+    @Test
+    fun `CTT-19 CA5 a cancellation locks the order alone, reads its lines, updates each stock, then updates the order last`() {
+        val customer = data.createCustomer("PREMIUM")
+        val productA = data.createProduct("40.00", "0.500", stock = 10)
+        val productB = data.createProduct("25.00", "0.300", stock = 5)
+        val orderId = createOrder(customer, productB to 1, productA to 2)
+        at("2026-12-15T10:05:00Z")
 
         SqlStatementRecorder.clear()
         val result = cancel(orderId)
-        val statements = SqlStatementRecorder.recorded().map { it.trim().substringBefore(' ').lowercase() to it }
+        val statements = SqlStatementRecorder.recorded().map { it.lowercase() }
 
         assertThat(result).hasStatus(HttpStatus.OK)
-        assertThat(statements).hasSize(2 + productCount)
-        assertThat(statements.first().first).isEqualTo("select")
-        // The order is locked before the products (L7): its UPDATE is flushed before the stock is released.
-        assertThat(statements[1].second).startsWith("update orders")
-        assertThat(statements.drop(2)).allSatisfy { (verb, sql) ->
-            assertThat(verb).isEqualTo("update")
-            assertThat(sql).contains("product")
-        }
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("CANCELLED")
+        assertThat(result).bodyJson().extractingPath("$.cancellationReason").isEqualTo("CUSTOMER_REQUEST")
+        assertThat(result).bodyJson().extractingPath("$.reservationExpiresAt").isNull()
+        assertThat(result).bodyJson().extractingPath("$.amount.total").isEqualTo(101.75)
+        assertThat(statements).hasSize(5)
+        assertThat(statements[0]).startsWith("select").contains("from orders", "for no key update").doesNotContain("join")
+        assertThat(statements[1]).startsWith("select").contains("from order_line").doesNotContain("for no key update")
+        assertThat(statements.subList(2, 4)).allSatisfy { assertThat(it).startsWith("update product") }
+        assertThat(statements[4]).startsWith("update orders")
+        assertThat(statements).noneMatch { it.contains(" customer ") }
+        assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(10, 5)
+    }
+
+    @Test
+    fun `CTT-19 CA5 a cancellation of a single product order runs 4 statements, the order updated last`() {
+        val customer = data.createCustomer("PREMIUM")
+        val productA = data.createProduct("40.00", "0.500", stock = 10)
+        val orderId = createOrder(customer, productA to 2)
+        at("2026-12-15T10:05:00Z")
+
+        SqlStatementRecorder.clear()
+        val result = cancel(orderId)
+        val statements = SqlStatementRecorder.recorded().map { it.lowercase() }
+
+        assertThat(result).hasStatus(HttpStatus.OK)
+        assertThat(statements).hasSize(4)
+        assertThat(statements[0]).startsWith("select").contains("from orders", "for no key update").doesNotContain("join")
+        assertThat(statements[1]).startsWith("select").contains("from order_line")
+        assertThat(statements[2]).startsWith("update product")
+        assertThat(statements[3]).startsWith("update orders")
+        assertThat(data.stockOf(productA)).isEqualTo(10)
     }
 }

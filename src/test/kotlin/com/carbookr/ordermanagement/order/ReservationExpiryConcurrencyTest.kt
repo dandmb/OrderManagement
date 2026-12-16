@@ -26,7 +26,6 @@ import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.mock.web.MockHttpServletResponse
-import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.transaction.support.TransactionTemplate
@@ -38,10 +37,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * The expiry job against itself and against the API (C17-J5b, J6, C16-L7): CA7 and CA9 of CTT-17, CA3 and CA4 of
- * CTT-18 (C19), which replace CA8. Interleavings are forced by an enclosing transaction holding the order's lock
- * while the other side runs on another thread; the HTTP rendering of a version conflict (409
- * CONCURRENT_MODIFICATION) is tested by `ApiExceptionHandlerTest`.
+ * The expiry job against itself and against the API (C17-J5b, J6): CA7 of CTT-17, CA3 and CA4 of CTT-18 (C19),
+ * which replace CA8, and CA4 of CTT-19 (C20), which replaces CA9. Interleavings are forced by an enclosing
+ * transaction holding the order's lock while the other side runs on another thread.
  * Every wait is bounded: an interlock would fail the test instead of hanging it.
  */
 @SpringBootTest
@@ -193,48 +191,60 @@ class ReservationExpiryConcurrencyTest {
         assertThat(data.stockOf(productA)).isEqualTo(8)
     }
 
-    /** CA9: a PENDING order of two products (A 2 units of 10, B 1 unit of 5), its reservation expired at 10:20. */
-    private fun expiredOrderOfTwoProducts(): Triple<Long, Long, Long> {
-        val customer = data.createCustomer("STANDARD")
-        val productA = data.createProduct("10.00", "0.100", stock = 10)
-        val productB = data.createProduct("20.00", "0.200", stock = 5)
-        val orderId = createOrder(customer, productA to 2, productB to 1)
-        assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(8, 4)
+    /** A cancellation sent by the API on another thread, while the caller holds the order's lock. */
+    private fun cancelOnAnotherThread(orderId: Long): Future<MockHttpServletResponse> =
+        executor.submit<MockHttpServletResponse> { mockMvc.perform(post("/orders/$orderId/cancel")).andReturn().response }
+
+    @Test
+    fun `CTT-19 CA4a job first, the cancellation waits for the pass then gets 409 INVALID_ORDER_STATUS, stock given back once`() {
+        val (orderId, productA) = pendingOrderOfTwoUnits()
         at("2026-12-15T10:20:00Z")
-        return Triple(orderId, productA, productB)
-    }
 
-    @Test
-    fun `CA9a job first, the cancellation that read the order before the pass fails on its version and gives nothing back`() {
-        val (orderId, productA, productB) = expiredOrderOfTwoProducts()
-
-        assertThatThrownBy {
-            transactionTemplate.executeWithoutResult {
-                assertThat(orderRepository.findWithLinesById(orderId)?.cancellationReason).isNull()
-                passOnAnotherThread()
-                orderService.cancelOrder(orderId)
-            }
-        }.isInstanceOf(ObjectOptimisticLockingFailureException::class.java)
-
-        assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "RESERVATION_EXPIRED", null, 1L))
-        assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(10, 5)
-    }
-
-    @Test
-    fun `CA9b cancellation first, the pass skips the order it holds without waiting and the cancellation commits`() {
-        val (orderId, productA, productB) = expiredOrderOfTwoProducts()
-
+        lateinit var cancellation: Future<MockHttpServletResponse>
         transactionTemplate.executeWithoutResult {
-            orderService.cancelOrder(orderId) // order then products updated, not committed
+            job.expireReservations() // joins this transaction: the pass is suspended before its commit
+            cancellation = cancelOnAnotherThread(orderId)
+            assertBlocked(cancellation)
+        }
+        val refused = cancellation.get(10, TimeUnit.SECONDS)
+
+        assertThat(refused.status).isEqualTo(409)
+        assertThat(JsonPath.read<String>(refused.contentAsString, "$.code")).isEqualTo("INVALID_ORDER_STATUS")
+        assertThat(JsonPath.read<String>(refused.contentAsString, "$.currentStatus")).isEqualTo("CANCELLED")
+        assertThat(JsonPath.read<String>(refused.contentAsString, "$.detail"))
+            .isEqualTo("Order $orderId is CANCELLED: only a PENDING or CONFIRMED order can be cancelled.")
+        assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "RESERVATION_EXPIRED", null, 1L))
+        assertThat(data.stockOf(productA)).isEqualTo(10)
+    }
+
+    @Test
+    fun `CTT-19 CA4b cancellation first, the pass skips the order it holds, the next pass leaves it untouched`(output: CapturedOutput) {
+        val (orderId, productA) = pendingOrderOfTwoUnits()
+        at("2026-12-15T10:20:00Z")
+
+        val cancelled = transactionTemplate.execute {
+            val response = orderService.cancelOrder(orderId) // nothing flushed: the order is locked by its read
             passOnAnotherThread()
+            response
         }
 
+        assertThat(output.all).doesNotContain("Reservation expiry")
+        assertThat(cancelled.status).isEqualTo(OrderStatus.CANCELLED)
         assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "CUSTOMER_REQUEST", null, 1L))
-        assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(10, 5)
+        assertThat(data.stockOf(productA)).isEqualTo(10)
+        at("2026-12-15T10:21:00Z")
+        job.expireReservations()
+        assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "CUSTOMER_REQUEST", null, 1L))
+        assertThat(data.stockOf(productA)).isEqualTo(10)
     }
 
+    /**
+     * Burst (C20-W2): a pass and cancellations of 20 orders sharing two products, at the same time. Each order ends in
+     * one of the two cancelled states; a cancellation either wins (200) or reads the pass's state (409
+     * INVALID_ORDER_STATUS), never a version conflict nor a 500; the stock is given back once; no interlock.
+     */
     @RepeatedTest(5)
-    fun `CA9 a pass and cancellations of many orders at the same time leave one of the two states, stock given back once`(
+    fun `CTT-19 a pass and cancellations of many orders at the same time give one exact outcome per order, stock given back once`(
         output: CapturedOutput,
     ) {
         val customer = data.createCustomer("STANDARD")
@@ -246,25 +256,24 @@ class ReservationExpiryConcurrencyTest {
         val start = CountDownLatch(1)
 
         val pass = executor.submit { start.await(); job.expireReservations() }
-        val cancellations = executor.submit<List<Pair<Int, String>>> {
+        val cancellations = executor.submit<List<MockHttpServletResponse>> {
             start.await()
-            orders.map { mockMvc.perform(post("/orders/$it/cancel")).andReturn().response.let { r -> r.status to r.contentAsString } }
+            orders.map { mockMvc.perform(post("/orders/$it/cancel")).andReturn().response }
         }
         start.countDown()
         pass.get(30, TimeUnit.SECONDS)
         val responses = cancellations.get(30, TimeUnit.SECONDS)
 
         orders.zip(responses).forEach { (orderId, response) ->
-            val (status, body) = response
-            if (status == 200) {
+            if (response.status == 200) {
                 assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "CUSTOMER_REQUEST", null, 1L))
             } else {
-                assertThat(status).isEqualTo(409)
-                assertThat(JsonPath.read<String>(body, "$.code")).isIn("CONCURRENT_MODIFICATION", "INVALID_ORDER_STATUS")
+                assertThat(response.status).isEqualTo(409)
+                assertThat(JsonPath.read<String>(response.contentAsString, "$.code")).isEqualTo("INVALID_ORDER_STATUS")
                 assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "RESERVATION_EXPIRED", null, 1L))
             }
         }
         assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(40, 20)
-        assertThat(output.all).doesNotContain("could not be expired")
+        assertThat(output.all).doesNotContain("could not be expired").doesNotContain("database unavailable")
     }
 }
