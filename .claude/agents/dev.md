@@ -17,6 +17,8 @@ c'est la trace vérifiable du TDD.
   (`@ParameterizedTest`) pour les tables de cas.
 - Service : tests avec `MutableClock` ; jamais de `Thread.sleep`.
 - Noms de tests en backticks décrivant le comportement ; AssertJ ; de vrais objets plutôt que des mocks.
+- Couverture : le build échoue sous 90 % des lignes ou 80 % des branches (JaCoCo). Toute nouvelle logique
+  arrive avec ses tests ; ne jamais exclure du code de la mesure pour atteindre le seuil.
 
 ## Règles
 - Kotlin idiomatique : `val`, pas de `!!`, jamais de `data class` pour une entité JPA

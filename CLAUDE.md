@@ -21,6 +21,7 @@ Flyway, JUnit 5 + AssertJ, Testcontainers, Actuator, springdoc-openapi. CI GitHu
 - Installation (une seule fois) : `cp .env.example .env`
 - Base locale : `docker compose up -d`
 - Build + tests : `./gradlew build` (Docker requis pour Testcontainers)
+- Couverture : `./gradlew build` échoue sous **90 % des lignes** ou **80 % des branches** (JaCoCo, rapport dans `build/reports/jacoco/`). Ne jamais baisser ces seuils sans décision du lead.
 - Lancement : `./gradlew bootRun`
 
 ## Architecture
