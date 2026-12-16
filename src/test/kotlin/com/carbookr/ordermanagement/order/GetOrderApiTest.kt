@@ -27,6 +27,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.assertj.MockMvcTester
 import org.springframework.test.web.servlet.assertj.MvcTestResult
 import java.math.BigDecimal
+import java.net.URI
 import java.time.Instant
 
 @SpringBootTest(
@@ -202,6 +203,23 @@ class GetOrderApiTest {
         assertThat(JsonPath.read<List<String>>(result.body(), "$.errors[*].field")).containsExactly("id")
         assertThat(JsonPath.read<List<String>>(result.body(), "$.errors[*].message")).containsExactly(message)
         assertThat(result).bodyJson().extractingPath("$.detail").asString().contains("id")
+    }
+
+    // Spring would convert these notations to a Long (decimal, hexadecimal, trimmed): read strictly as in C14 instead.
+    @ParameterizedTest(name = "/orders/{0}<order id in base {1}>")
+    @CsvSource("0x, 16", "%23, 16", "%20, 10")
+    fun `an order id in hexadecimal or with a space is a 400 must be an integer, even when it designates an existing order`(
+        prefix: String,
+        radix: Int,
+    ) {
+        val customer = data.createCustomer("STANDARD")
+        val orderId = mockMvc.postOrderCreated(customer, data.createProduct("10.00", "0.100", stock = 5) to 1).orderId()
+
+        val result = mockMvc.get().uri(URI.create("/orders/$prefix${orderId.toString(radix)}")).exchange()
+
+        assertProblem(result, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR")
+        assertThat(JsonPath.read<List<String>>(result.body(), "$.errors[*].field")).containsExactly("id")
+        assertThat(JsonPath.read<List<String>>(result.body(), "$.errors[*].message")).containsExactly("must be an integer")
     }
 
     @Test

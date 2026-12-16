@@ -15,7 +15,6 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
-import org.springframework.web.method.annotation.HandlerMethodValidationException
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.exc.MismatchedInputException
@@ -54,26 +53,12 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     ): ResponseEntity<Any> =
         validationError(ex.bindingResult.fieldErrors.map { InvalidField(it.field, it.defaultMessage ?: ValidationMessages.IS_INVALID) })
 
-    /** Inputs checked by a controller itself, e.g. `GET /customers/{id}/orders` (C14). */
+    /** Inputs checked by a controller itself, e.g. the `id` of the URL or the page parameters (C14). */
     @ExceptionHandler(ValidationException::class)
     fun handleValidationException(ex: ValidationException): ResponseEntity<Any> =
         validationError(ex.errors.map { (field, message) -> InvalidField(field, message) })
 
-    /** Constraint violated by a URL parameter, e.g. `GET /orders/0` (C13). */
-    override fun handleHandlerMethodValidationException(
-        ex: HandlerMethodValidationException,
-        headers: HttpHeaders,
-        status: HttpStatusCode,
-        request: WebRequest,
-    ): ResponseEntity<Any> =
-        validationError(
-            ex.parameterValidationResults.flatMap { result ->
-                val field = result.methodParameter.parameterName ?: "value"
-                result.resolvableErrors.map { InvalidField(field, it.defaultMessage ?: ValidationMessages.IS_INVALID) }
-            },
-        )
-
-    /** URL parameter that cannot be converted, e.g. `GET /orders/abc` or an id beyond BIGINT (C13). */
+    /** Safety net: URL parameter that Spring cannot convert. The ids of the URL are read as text, then by `parsePathId` (C14). */
     override fun handleTypeMismatch(
         ex: TypeMismatchException,
         headers: HttpHeaders,
