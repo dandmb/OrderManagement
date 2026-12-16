@@ -1,0 +1,247 @@
+package com.carbookr.ordermanagement.order
+
+import com.carbookr.ordermanagement.catalog.StockService
+import com.carbookr.ordermanagement.order.repository.OrderRepository
+import com.carbookr.ordermanagement.order.service.OrderService
+import com.carbookr.ordermanagement.order.service.ReservationExpiryJob
+import com.carbookr.ordermanagement.support.MutableClock
+import com.carbookr.ordermanagement.support.MutableClockConfiguration
+import com.carbookr.ordermanagement.support.TestData
+import com.carbookr.ordermanagement.support.TestcontainersConfiguration
+import com.jayway.jsonpath.JsonPath
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.RepeatedTest
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.orm.ObjectOptimisticLockingFailureException
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * The expiry job against itself and against the API (C17-J5b, J6, C16-L7): CA7 to CA9 of the story.
+ * Interleavings are forced by an enclosing transaction (API side) while the job runs on another thread; the HTTP
+ * rendering of a version conflict (409 CONCURRENT_MODIFICATION) is tested by `ApiExceptionHandlerTest`.
+ * Every wait is bounded: an interlock would fail the test instead of hanging it.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration::class, MutableClockConfiguration::class)
+@ExtendWith(OutputCaptureExtension::class)
+class ReservationExpiryConcurrencyTest {
+
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @Autowired
+    private lateinit var clock: MutableClock
+
+    @Autowired
+    private lateinit var jdbc: JdbcClient
+
+    @Autowired
+    private lateinit var orderService: OrderService
+
+    @Autowired
+    private lateinit var orderRepository: OrderRepository
+
+    @Autowired
+    private lateinit var stockService: StockService
+
+    @Autowired
+    private lateinit var transactionTemplate: TransactionTemplate
+
+    private lateinit var data: TestData
+
+    private lateinit var job: ReservationExpiryJob
+
+    private val executor = Executors.newFixedThreadPool(2)
+
+    @BeforeEach
+    fun setUp() {
+        data = TestData(jdbc)
+        clock.setTo(MutableClockConfiguration.DEFAULT_INSTANT)
+        job = ReservationExpiryJob(orderRepository, stockService, transactionTemplate, clock)
+    }
+
+    @AfterEach
+    fun tearDown() {
+        executor.shutdownNow()
+        data.deleteCreated()
+        clock.setTo(MutableClockConfiguration.DEFAULT_INSTANT)
+    }
+
+    private fun createOrder(customerId: Long, vararg lines: Pair<Long, Int>): Long {
+        val body = """{"customerId":$customerId,"shippingZone":"FRANCE","lines":[${
+            lines.joinToString(",") { (productId, quantity) -> """{"productId":$productId,"quantity":$quantity}""" }
+        }]}"""
+        val response = mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().response
+        assertThat(response.status).isEqualTo(201)
+        return JsonPath.read<Number>(response.contentAsString, "$.id").toLong()
+    }
+
+    private fun at(instant: String) = clock.setTo(Instant.parse(instant))
+
+    private data class StoredOrder(val status: Any?, val cancellationReason: Any?, val reservationExpiresAt: Any?, val version: Any?)
+
+    private fun storedOrder(orderId: Long): StoredOrder = data.orderRow(orderId).let {
+        StoredOrder(it["status"], it["cancellation_reason"], it["reservation_expires_at"], it["version"])
+    }
+
+    /** A pass of the job on another thread, which must end without waiting for the caller's locks. */
+    private fun passOnAnotherThread() = executor.submit { job.expireReservations() }.get(10, TimeUnit.SECONDS)
+
+    @RepeatedTest(5)
+    fun `CA7 two simultaneous passes expire each order once and give its stock back once`(output: CapturedOutput) {
+        val customer = data.createCustomer("STANDARD")
+        val productA = data.createProduct("10.00", "0.100", stock = 20)
+        val orders = (1..10).map { createOrder(customer, productA to 2) }
+        assertThat(data.stockOf(productA)).isEqualTo(0)
+        at("2026-12-15T10:30:00Z")
+        val start = CountDownLatch(1)
+
+        val passes = (1..2).map { executor.submit { start.await(); job.expireReservations() } }
+        start.countDown()
+        passes.forEach { it.get(30, TimeUnit.SECONDS) }
+
+        assertThat(orders.map(::storedOrder)).containsOnly(StoredOrder("CANCELLED", "RESERVATION_EXPIRED", null, 1L))
+        assertThat(data.stockOf(productA)).isEqualTo(20)
+        assertThat(output.all).doesNotContain("could not be expired")
+    }
+
+    /** CA8 and CA9: a PENDING order of 2 units of a product whose stock was 10 (8 after creation). */
+    private fun pendingOrderOfTwoUnits(): Pair<Long, Long> {
+        val customer = data.createCustomer("STANDARD")
+        val productA = data.createProduct("10.00", "0.100", stock = 10)
+        val orderId = createOrder(customer, productA to 2)
+        assertThat(data.stockOf(productA)).isEqualTo(8)
+        return orderId to productA
+    }
+
+    @Test
+    fun `CA8a job first, the confirmation that read the order before the pass fails on its version`() {
+        val (orderId, productA) = pendingOrderOfTwoUnits()
+
+        assertThatThrownBy {
+            transactionTemplate.executeWithoutResult {
+                // Deadline check passed, nothing written yet: the UPDATE is only sent at commit.
+                at("2026-12-15T10:14:59.999999Z")
+                orderService.confirmOrder(orderId)
+                at("2026-12-15T10:15:00Z")
+                passOnAnotherThread()
+            }
+        }.isInstanceOf(ObjectOptimisticLockingFailureException::class.java)
+
+        assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "RESERVATION_EXPIRED", null, 1L))
+        assertThat(data.stockOf(productA)).isEqualTo(10)
+    }
+
+    @Test
+    fun `CA8b confirmation first, the pass skips the order it holds without waiting and the confirmation commits`() {
+        val (orderId, productA) = pendingOrderOfTwoUnits()
+
+        transactionTemplate.executeWithoutResult {
+            at("2026-12-15T10:14:59.999999Z")
+            orderService.confirmOrder(orderId)
+            orderRepository.flush() // the UPDATE is sent: the order is locked until the commit
+            at("2026-12-15T10:15:00Z")
+            passOnAnotherThread()
+        }
+
+        assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CONFIRMED", null, null, 1L))
+        assertThat(data.stockOf(productA)).isEqualTo(8)
+        job.expireReservations()
+        assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CONFIRMED", null, null, 1L))
+        assertThat(data.stockOf(productA)).isEqualTo(8)
+    }
+
+    /** CA9: a PENDING order of two products (A 2 units of 10, B 1 unit of 5), its reservation expired at 10:20. */
+    private fun expiredOrderOfTwoProducts(): Triple<Long, Long, Long> {
+        val customer = data.createCustomer("STANDARD")
+        val productA = data.createProduct("10.00", "0.100", stock = 10)
+        val productB = data.createProduct("20.00", "0.200", stock = 5)
+        val orderId = createOrder(customer, productA to 2, productB to 1)
+        assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(8, 4)
+        at("2026-12-15T10:20:00Z")
+        return Triple(orderId, productA, productB)
+    }
+
+    @Test
+    fun `CA9a job first, the cancellation that read the order before the pass fails on its version and gives nothing back`() {
+        val (orderId, productA, productB) = expiredOrderOfTwoProducts()
+
+        assertThatThrownBy {
+            transactionTemplate.executeWithoutResult {
+                assertThat(orderRepository.findWithLinesById(orderId)?.cancellationReason).isNull()
+                passOnAnotherThread()
+                orderService.cancelOrder(orderId)
+            }
+        }.isInstanceOf(ObjectOptimisticLockingFailureException::class.java)
+
+        assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "RESERVATION_EXPIRED", null, 1L))
+        assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(10, 5)
+    }
+
+    @Test
+    fun `CA9b cancellation first, the pass skips the order it holds without waiting and the cancellation commits`() {
+        val (orderId, productA, productB) = expiredOrderOfTwoProducts()
+
+        transactionTemplate.executeWithoutResult {
+            orderService.cancelOrder(orderId) // order then products updated, not committed
+            passOnAnotherThread()
+        }
+
+        assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "CUSTOMER_REQUEST", null, 1L))
+        assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(10, 5)
+    }
+
+    @RepeatedTest(5)
+    fun `CA9 a pass and cancellations of many orders at the same time leave one of the two states, stock given back once`(
+        output: CapturedOutput,
+    ) {
+        val customer = data.createCustomer("STANDARD")
+        val productA = data.createProduct("10.00", "0.100", stock = 40)
+        val productB = data.createProduct("20.00", "0.200", stock = 20)
+        val orders = (1..20).map { createOrder(customer, productA to 2, productB to 1) }
+        assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(0, 0)
+        at("2026-12-15T10:20:00Z")
+        val start = CountDownLatch(1)
+
+        val pass = executor.submit { start.await(); job.expireReservations() }
+        val cancellations = executor.submit<List<Pair<Int, String>>> {
+            start.await()
+            orders.map { mockMvc.perform(post("/orders/$it/cancel")).andReturn().response.let { r -> r.status to r.contentAsString } }
+        }
+        start.countDown()
+        pass.get(30, TimeUnit.SECONDS)
+        val responses = cancellations.get(30, TimeUnit.SECONDS)
+
+        orders.zip(responses).forEach { (orderId, response) ->
+            val (status, body) = response
+            if (status == 200) {
+                assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "CUSTOMER_REQUEST", null, 1L))
+            } else {
+                assertThat(status).isEqualTo(409)
+                assertThat(JsonPath.read<String>(body, "$.code")).isIn("CONCURRENT_MODIFICATION", "INVALID_ORDER_STATUS")
+                assertThat(storedOrder(orderId)).isEqualTo(StoredOrder("CANCELLED", "RESERVATION_EXPIRED", null, 1L))
+            }
+        }
+        assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(40, 20)
+        assertThat(output.all).doesNotContain("could not be expired")
+    }
+}

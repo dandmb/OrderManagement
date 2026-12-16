@@ -101,10 +101,10 @@ class Order private constructor(
      */
     fun confirm(now: Instant) {
         if (status != OrderStatus.PENDING) {
-            throw if (cancellationReason == CancellationReason.RESERVATION_EXPIRED) expired()
+            throw if (cancellationReason == CancellationReason.RESERVATION_EXPIRED) reservationExpiredException()
                   else InvalidOrderStatusException(savedId(), status, "only a PENDING order can be confirmed")
         }
-        if (!now.isBefore(checkNotNull(reservationExpiresAt))) throw expired()
+        if (!now.isBefore(checkNotNull(reservationExpiresAt))) throw reservationExpiredException()
         status = OrderStatus.CONFIRMED
         reservationExpiresAt = null
     }
@@ -126,8 +126,22 @@ class Order private constructor(
         reservationExpiresAt = null
     }
 
+    /**
+     * PENDING -> CANCELLED as expired by the job once [now] has reached the stored reservation deadline (C17-J4, K2);
+     * the deadline is cleared (C16b). Giving the stock back is the job's job. The job only expires orders it has
+     * locked and checked: any other case is a programming error.
+     */
+    fun expire(now: Instant) {
+        check(status == OrderStatus.PENDING) { "order $id is $status: only a PENDING order can expire" }
+        val deadline = checkNotNull(reservationExpiresAt)
+        check(!now.isBefore(deadline)) { "order $id cannot expire before its deadline $deadline" }
+        status = OrderStatus.CANCELLED
+        cancellationReason = CancellationReason.RESERVATION_EXPIRED
+        reservationExpiresAt = null
+    }
+
     /** The deadline is derived from the creation: it is null once the order is no longer PENDING (C16b). */
-    private fun expired() = ReservationExpiredException(savedId(), createdAt + RESERVATION_DURATION)
+    private fun reservationExpiredException() = ReservationExpiredException(savedId(), createdAt + RESERVATION_DURATION)
 
     private fun savedId(): Long = checkNotNull(id) { "order must be persisted" }
 
