@@ -227,7 +227,7 @@ Limites connues, assumées :
 
 ## 9. Démarche : un projet piloté avec une équipe d'agents IA
 
-Le projet a été réalisé par une équipe d'agents IA (Claude Code), **pilotée par le candidat**, qui a validé chaque
+Le projet a été réalisé par une équipe d'agents IA, **pilotée par le candidat**, qui a validé chaque
 étape, arbitré chaque revue et pris toutes les décisions.
 
 | Agent | Rôle |
