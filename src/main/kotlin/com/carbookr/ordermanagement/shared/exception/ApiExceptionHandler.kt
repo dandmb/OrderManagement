@@ -27,9 +27,10 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     /** One invalid field of the request, rendered as `{"field": ..., "message": ...}`. */
     data class InvalidField(val field: String, val message: String)
 
+    /** The HTTP status of a business error comes from its code, see [BUSINESS_STATUSES]. */
     @ExceptionHandler(BusinessException::class)
     fun handleBusinessException(exception: BusinessException): ResponseEntity<Any> =
-        problem(exception.status, exception.code, exception.message, exception.properties)
+        problem(BUSINESS_STATUSES.getValue(exception.code), exception.code, exception.message, exception.properties)
 
     /**
      * `@Version` conflict (A13, C18). Safety net: confirmation, cancellation and the expiry job lock the order (C20),
@@ -161,10 +162,25 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         else -> ValidationMessages.INVALID_VALUE
     }
 
-    private companion object {
-        const val CODE = "code"
+    internal companion object {
+        private const val CODE = "code"
 
-        val INTEGER_TYPES: Set<Class<*>> = setOf(
+        /**
+         * HTTP status of every business error code, in one place: the domain does not know the web.
+         * No default status: `BusinessStatusesTest` checks that every business exception has an entry.
+         */
+        val BUSINESS_STATUSES: Map<String, HttpStatus> = mapOf(
+            "ORDER_NOT_FOUND" to HttpStatus.NOT_FOUND,
+            "CUSTOMER_NOT_FOUND" to HttpStatus.NOT_FOUND,
+            "UNKNOWN_CUSTOMER" to HttpStatus.UNPROCESSABLE_CONTENT,
+            "UNKNOWN_PRODUCT" to HttpStatus.UNPROCESSABLE_CONTENT,
+            "INSUFFICIENT_STOCK" to HttpStatus.CONFLICT,
+            "RESERVATION_EXPIRED" to HttpStatus.CONFLICT,
+            "CANCELLATION_WINDOW_EXPIRED" to HttpStatus.CONFLICT,
+            "INVALID_ORDER_STATUS" to HttpStatus.CONFLICT,
+        )
+
+        private val INTEGER_TYPES: Set<Class<*>> = setOf(
             Int::class.java,
             Int::class.javaObjectType,
             Long::class.java,
