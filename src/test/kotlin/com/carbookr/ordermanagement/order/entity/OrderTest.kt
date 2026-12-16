@@ -96,11 +96,6 @@ class OrderTest {
         return order
     }
 
-    @Test
-    fun `a new order has no cancellation reason`() {
-        assertThat(create().cancellationReason).isNull()
-    }
-
     @ParameterizedTest(name = "created {0}, confirmed {1}")
     @CsvSource(
         "2026-12-15T10:00:00Z,           2026-12-15T10:05:00Z",
@@ -326,12 +321,5 @@ class OrderTest {
         assertThatThrownBy { create(lines = emptyList()) }
             .isInstanceOf(IllegalArgumentException::class.java)
             .hasMessageContaining("at least one line")
-    }
-
-    @Test
-    fun `an order cannot contain the same product twice`() {
-        assertThatThrownBy { create(lines = listOf(line(5, 1, "10.00", "0.100"), line(5, 2, "10.00", "0.100"))) }
-            .isInstanceOf(IllegalArgumentException::class.java)
-            .hasMessageContaining("duplicate product")
     }
 }

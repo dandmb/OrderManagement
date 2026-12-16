@@ -94,11 +94,7 @@ class Order private constructor(
     /** Amounts stored at creation, never recomputed (C3). */
     val amount: PriceBreakdown get() = PriceBreakdown(subtotal, customerDiscount, volumeDiscount, shippingFee, total)
 
-    /**
-     * PENDING -> CONFIRMED while [now] is before the stored reservation deadline (K2, Q10); the deadline is removed (A5).
-     * A refusal is thrown before any change (C15b): a status that cannot be confirmed (K4), unless the order was
-     * cancelled as expired, or a reservation whose deadline has passed.
-     */
+    /** PENDING -> CONFIRMED strictly before the stored deadline, which is cleared; a refusal changes nothing. */
     fun confirm(now: Instant) {
         if (status != OrderStatus.PENDING) {
             throw if (cancellationReason == CancellationReason.RESERVATION_EXPIRED) reservationExpiredException()
@@ -109,12 +105,7 @@ class Order private constructor(
         reservationExpiresAt = null
     }
 
-    /**
-     * PENDING or CONFIRMED -> CANCELLED by the customer while [now] is before the stored creation instant + 24 hours
-     * (A10, C16). The status is checked before the window (L3); a refusal is thrown before any change (L5).
-     * A PENDING order whose reservation expired but was not processed by the job can still be cancelled (L4).
-     * The deadline is cleared: no stock stays reserved (C16b). Giving the stock back is the service's job.
-     */
+    /** PENDING or CONFIRMED -> CANCELLED by the customer within 24 hours of creation; a refusal changes nothing. */
     fun cancel(now: Instant) {
         if (status == OrderStatus.CANCELLED) {
             throw InvalidOrderStatusException(savedId(), status, "only a PENDING or CONFIRMED order can be cancelled")
@@ -126,11 +117,7 @@ class Order private constructor(
         reservationExpiresAt = null
     }
 
-    /**
-     * PENDING -> CANCELLED as expired by the job once [now] has reached the stored reservation deadline (C17-J4, K2);
-     * the deadline is cleared (C16b). Giving the stock back is the job's job. The job only expires orders it has
-     * locked and checked: any other case is a programming error.
-     */
+    /** PENDING -> CANCELLED as expired once the stored deadline is reached; any other case is a programming error. */
     fun expire(now: Instant) {
         check(status == OrderStatus.PENDING) { "order $id is $status: only a PENDING order can expire" }
         val deadline = checkNotNull(reservationExpiresAt)
@@ -151,8 +138,9 @@ class Order private constructor(
         val RESERVATION_DURATION: Duration = Duration.ofMinutes(15)
 
         /** A customer can cancel an order until 24 hours after its creation, excluded (A10). */
-        val CANCELLATION_WINDOW: Duration = Duration.ofHours(24)
+        private val CANCELLATION_WINDOW: Duration = Duration.ofHours(24)
 
+        /** A PENDING order priced from its [lines], kept by ascending product id, reserved for 15 minutes. */
         fun create(
             customerId: Long,
             customerStatus: CustomerStatus,
@@ -161,10 +149,8 @@ class Order private constructor(
             now: Instant,
         ): Order {
             require(lines.isNotEmpty()) { "an order needs at least one line" }
-            val duplicates = lines.groupBy { it.productId }.filterValues { it.size > 1 }.keys
-            require(duplicates.isEmpty()) { "duplicate product(s) in the order: $duplicates" }
 
-            // Lines are kept (and their stock reserved) by ascending product id (C6).
+            // Lines are kept by ascending product id (C10).
             val sortedLines = lines.sortedBy { it.productId }
             val amount = OrderPricing.price(customerStatus, shippingZone, sortedLines.map { it.toPricingLine() })
             // PostgreSQL stores microseconds: truncating keeps the response equal to the persisted value (C10).

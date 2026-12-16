@@ -53,7 +53,8 @@ fun assertProblem(result: MvcTestResult, status: HttpStatus, code: String) {
     assertThat(result).bodyJson().extractingPath("$.title").asString().isNotBlank()
     assertThat(result).bodyJson().extractingPath("$.detail").asString().isNotBlank()
     assertThat(result.body())
-        .doesNotContain("Exception", "com.carbookr", "org.springframework", "tools.jackson", "java.lang", "SQL", "trace")
+        .doesNotContain("Exception", "com.carbookr", "org.springframework", "tools.jackson", "java.lang", "trace")
+        .doesNotContain("SQL", "SELECT", "UPDATE")
 }
 
 /** A `TIMESTAMPTZ` column read by `JdbcClient`, whatever the type the driver returns. */

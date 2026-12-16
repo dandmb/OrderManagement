@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional
 @Transactional(readOnly = true)
 class CustomerService(private val customerRepository: CustomerRepository) {
 
-    /** Returns the customer, or null when it does not exist. */
-    fun findCustomer(id: Long): CustomerSnapshot? =
-        customerRepository.findByIdOrNull(id)?.let { CustomerSnapshot(it.id, it.status) }
+    /** Returns the status of the customer, or null when it does not exist. */
+    fun findStatus(id: Long): CustomerStatus? = customerRepository.findByIdOrNull(id)?.status
 }

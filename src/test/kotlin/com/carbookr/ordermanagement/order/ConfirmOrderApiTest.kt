@@ -337,7 +337,7 @@ class ConfirmOrderApiTest {
         assertThat(JsonPath.read<List<String?>>(list.body(), "$.content[*].reservationExpiresAt"))
             .containsExactly("2026-12-15T10:17:00Z", null, "2026-12-15T10:15:00Z")
         for ((index, id) in listOf(o3, o2, o1).withIndex()) {
-            val element = Regex("\\{\"id\":$id,.*?\"cancellationReason\":(null|\"[A-Z_]+\")}").find(list.body())?.value
+            val element = Regex("\\{\"id\":$id,\"customer\":.*?\"cancellationReason\":(null|\"[A-Z_]+\")}").find(list.body())?.value
             assertThat(element).describedAs("element $index").isEqualTo(getOrder(id).body())
         }
         assertThat(JsonPath.read<List<Double>>(list.body(), "$.content[*].amount.total")).containsOnly(10.0)

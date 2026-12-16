@@ -1,7 +1,7 @@
 # Recette CTT-9 : création de commande (POST /orders)
 
 Source des attendus : `docs/stories/CTT-9-creation-commande.md` (CA1 à CA23, réponses du lead en section 7) et `docs/decisions.md` (C10, C11, C12).
-Tests : `src/test/kotlin/com/carbookr/ordermanagement/acceptance/Ctt9CreateOrderAcceptanceTest.kt`.
+Tests : tests d'acceptation fusionnés dans les tests du dev (CTT-21, 2026-12-16) : `CreateOrderApiTest` (CA1 à CA9, CA13 à CA21, priorité 400 → 422 → 409, entrées mal formées), `CreateOrderConcurrencyTest` (CA10 à CA12), `OrderPricingTest` (seuils CA22, CA23). Les noms de tests des tableaux ci-dessous sont historiques.
 Méthode : boîte noire. `@SpringBootTest` + MockMvc + PostgreSQL (Testcontainers), `MutableClock` pour l'horloge. Données insérées et états relus en base via `TestData` (nettoyage après chaque test). Concurrence : vraies requêtes simultanées (threads + barrière de départ commune ; CA10 x5 répétitions, CA11 x3, CA12 x10, données neuves à chaque tour). Les montants sont contrôlés sur le texte brut du JSON (2 décimales).
 
 | Critère | Test | Résultat |
