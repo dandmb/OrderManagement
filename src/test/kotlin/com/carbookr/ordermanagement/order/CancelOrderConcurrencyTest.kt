@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Concurrent cancellations: CA1 to CA3 and CA6 of CTT-19 (C20), which replace CA8 and CA9 of CTT-11.
+ * Concurrent cancellations: CA1 to CA3 and CA6 of CTT-19, which replace CA8 and CA9 of CTT-11.
  * Interleavings are forced by an enclosing transaction holding the order's lock while the API runs on another
  * thread; every wait is bounded, so an interlock fails the test instead of hanging it.
  */
@@ -104,7 +104,7 @@ class CancelOrderConcurrencyTest {
         Response(response.status, response.contentAsString)
     }
 
-    /** Observation wait of the test (not an application delay, C19-V2): the request must not have ended. */
+    /** Observation wait of the test (not an application delay): the request must not have ended. */
     private fun assertBlocked(request: Future<Response>) {
         assertThatThrownBy { request.get(OBSERVATION_MILLIS, TimeUnit.MILLISECONDS) }
             .isInstanceOf(TimeoutException::class.java)
@@ -190,7 +190,7 @@ class CancelOrderConcurrencyTest {
     }
 
     /**
-     * Safety net (C20-W4): T1 reads the order without lock, T2 confirms it and commits, then T1's write based on the
+     * Safety net: T1 reads the order without lock, T2 confirms it and commits, then T1's write based on the
      * stale version is refused. The HTTP rendering (409 CONCURRENT_MODIFICATION) is tested by `ApiExceptionHandlerTest`.
      */
     @Test

@@ -3,7 +3,7 @@ package com.carbookr.ordermanagement.order.pricing
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-/** Shipping fees by zone and total weight (A3, A4). Never reduced by discounts (A2). */
+/** Shipping fees by zone and total weight . Never reduced by discounts. */
 object ShippingFees {
 
     private val FRANCE_FREE_SHIPPING_THRESHOLD = BigDecimal("150.00")
@@ -14,7 +14,7 @@ object ShippingFees {
     private val WORLD_BASE_FEE = BigDecimal("15")
     private val WORLD_FEE_PER_KG = BigDecimal("5")
 
-    /** Free shipping in France is based on the gross subtotal, before any discount (A3). */
+    /** Free shipping in France is based on the gross subtotal, before any discount. */
     fun shippingFee(zone: ShippingZone, grossSubtotal: BigDecimal, totalWeightKg: BigDecimal): BigDecimal {
         val fee = when (zone) {
             ShippingZone.FRANCE ->
@@ -32,6 +32,6 @@ object ShippingFees {
             BigDecimal.ZERO
         }
 
-    /** Every started kilo is charged (A4). */
+    /** Every started kilo is charged. */
     private fun startedKilos(weightKg: BigDecimal): BigDecimal = weightKg.setScale(0, RoundingMode.CEILING)
 }

@@ -34,7 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 
 /**
- * Reservation expiry job (CTT-17, C17): criteria CA1 to CA6 of the story. The scheduler is disabled in tests (J7):
+ * Reservation expiry job (CTT-17): criteria CA1 to CA6 of the story. The scheduler is disabled in tests:
  * each pass is a direct call of [ReservationExpiryJob.expireReservations] with the controlled clock.
  */
 @SpringBootTest(
@@ -330,9 +330,9 @@ class ReservationExpiryJobTest {
     }
 
     /**
-     * C17-J3: the candidates are read without lock, oldest deadline first, at most 100; then each order is locked
+     * The candidates are read without lock, oldest deadline first, at most 100; then each order is locked
      * alone with SKIP LOCKED (PostgreSQL refuses FOR UPDATE on the nullable side of a LEFT JOIN), its lines are loaded
-     * and the products updated by ascending id; the order, locked since its read (C18), is updated at the commit.
+     * and the products updated by ascending id; the order, locked since its read, is updated at the commit.
      */
     @Test
     fun `a pass reads the candidates without lock, then locks each order alone, updates its products and the order at commit`() {

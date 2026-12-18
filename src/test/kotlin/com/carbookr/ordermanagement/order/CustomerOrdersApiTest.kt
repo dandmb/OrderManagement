@@ -324,7 +324,7 @@ class CustomerOrdersApiTest {
             "size=101              | size | must be between 1 and 100",
             "size=abc              | size | must be an integer",
             "size=2147483648       | size | must be an integer",
-            // A repeated parameter is ambiguous (C14).
+            // A repeated parameter is ambiguous.
             "size=1&size=2         | size | must be an integer",
             "page=0&page=1         | page | must be an integer",
             // Only plain decimal integers are accepted: no hexadecimal, no surrounding spaces.

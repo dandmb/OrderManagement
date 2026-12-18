@@ -2,7 +2,7 @@ package com.carbookr.ordermanagement.catalog
 
 import com.carbookr.ordermanagement.shared.BusinessException
 
-/** The stock of a product cannot cover the requested quantity (C6). */
+/** The stock of a product cannot cover the requested quantity. */
 class InsufficientStockException(
     val productId: Long,
     val requestedQuantity: Int,

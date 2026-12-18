@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import java.time.Duration
 import java.time.Instant
 
-/** CA10: the job never runs in the standard test context (`orders.expiration.enabled=false`, C17-J7). */
+/** CA10: the job never runs in the standard test context (`orders.expiration.enabled=false`). */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration::class, MutableClockConfiguration::class)

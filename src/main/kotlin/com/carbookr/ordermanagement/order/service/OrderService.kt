@@ -30,7 +30,7 @@ class OrderService(
     /** Creates a PENDING order and reserves its stock in one transaction: any refusal leaves no order and no reservation. */
     @Transactional
     fun createOrder(request: CreateOrderRequest): OrderResponse {
-        // Validated by Bean Validation (C11): no field can be null here.
+        // Validated by Bean Validation: no field can be null here.
         val customerId = checkNotNull(request.customerId)
         val shippingZone = checkNotNull(request.shippingZone)
         val quantities = checkNotNull(request.lines)
@@ -54,7 +54,7 @@ class OrderService(
         return OrderResponse.from(orderRepository.save(order))
     }
 
-    /** Returns the order as stored: nothing is recomputed (C3, C13). */
+    /** Returns the order as stored: nothing is recomputed. */
     @Transactional(readOnly = true)
     fun getOrder(orderId: Long): OrderResponse {
         val order = orderRepository.findWithLinesById(orderId) ?: throw OrderNotFoundException(orderId)
@@ -62,7 +62,7 @@ class OrderService(
     }
 
     /**
-     * One page of the customer's orders, most recent first, as stored (A12, C14).
+     * One page of the customer's orders, most recent first, as stored.
      * Paginated in the database without fetching collections, then the page is loaded with its lines in one query:
      * the number of SQL statements does not depend on the page size nor on the number of lines.
      */
@@ -83,10 +83,10 @@ class OrderService(
     }
 
     /**
-     * Confirms a PENDING order within its 15 minutes (C15, C15b). The order is locked by its read (C18, C19): a
+     * Confirms a PENDING order within its 15 minutes. The order is locked by its read: a
      * concurrent confirmation, cancellation or expiry waits, then reads the new state and gets the exact refusal.
      * A refusal is thrown by [Order.confirm] before any change, so nothing is written. The lines are loaded lazily
-     * by [OrderResponse.from]: 3 statements for a successful confirmation (C19-V1).
+     * by [OrderResponse.from]: 3 statements for a successful confirmation.
      */
     @Transactional
     fun confirmOrder(orderId: Long): OrderResponse {
@@ -96,10 +96,10 @@ class OrderService(
     }
 
     /**
-     * Cancels a PENDING or CONFIRMED order within 24 hours and gives its stock back in the same transaction (C16).
-     * The order is locked by its read (C18, C20): a concurrent cancellation, confirmation or expiry waits, then reads
+     * Cancels a PENDING or CONFIRMED order within 24 hours and gives its stock back in the same transaction.
+     * The order is locked by its read: a concurrent cancellation, confirmation or expiry waits, then reads
      * the new state and gets the exact refusal, so the stock is given back once. A refusal is thrown by [Order.cancel]
-     * before any change, so nothing is written. The lines are loaded lazily afterwards: 3 + n statements (C20-W1).
+     * before any change, so nothing is written. The lines are loaded lazily afterwards: 3 + n statements.
      */
     @Transactional
     fun cancelOrder(orderId: Long): OrderResponse {

@@ -16,7 +16,7 @@ class StockService(private val productRepository: ProductRepository) {
 
     /**
      * Reserves the [quantities] (product id -> quantity) by atomic conditional decrements, within the caller's
-     * transaction (C6, C12): on failure the exception rolls the whole transaction back. Products are updated by
+     * transaction: on failure the exception rolls the whole transaction back. Products are updated by
      * ascending id, so that concurrent transactions lock them in the same order.
      *
      * @throws InsufficientStockException for the first product, by id, whose stock is insufficient
@@ -33,7 +33,7 @@ class StockService(private val productRepository: ProductRepository) {
 
     /**
      * Gives back the reserved [quantities] (product id -> quantity) by atomic increments, within the caller's
-     * transaction (C16-L5): rolled back with it. Products are updated by ascending id, like the reservation.
+     * transaction: rolled back with it. Products are updated by ascending id, like the reservation.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     fun release(quantities: Map<Long, Int>) {

@@ -3,7 +3,7 @@ package com.carbookr.ordermanagement.order.dto
 import com.carbookr.ordermanagement.shared.ValidationException
 import com.carbookr.ordermanagement.shared.ValidationMessages
 
-/** Inputs of `GET /customers/{id}/orders` (C14): the customer id of the URL and the page parameters. */
+/** Inputs of `GET /customers/{id}/orders` : the customer id of the URL and the page parameters. */
 data class CustomerOrdersQuery(val id: Long, val page: Int, val size: Int) {
 
     companion object {
@@ -11,7 +11,7 @@ data class CustomerOrdersQuery(val id: Long, val page: Int, val size: Int) {
         private const val DEFAULT_SIZE = 20
 
         /**
-         * Reads the raw inputs and reports every invalid one at once (Q7). An empty or absent `page` / `size` takes
+         * Reads the raw inputs and reports every invalid one at once. An empty or absent `page` / `size` takes
          * its default value; only plain decimal integers are accepted. A repeated parameter reaches here joined
          * with a comma (`1,2`), so it is not an integer.
          */

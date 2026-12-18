@@ -8,7 +8,7 @@ import jakarta.persistence.Enumerated
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 
-/** Reference data managed by Flyway (A8): read-only for the application. */
+/** Reference data managed by Flyway: read-only for the application. */
 @Entity
 @Table(name = "customer")
 class Customer(

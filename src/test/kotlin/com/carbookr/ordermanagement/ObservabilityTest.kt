@@ -41,7 +41,7 @@ class ObservabilityTest {
 
     @Test
     fun `the prometheus endpoint exposes the business metrics`() {
-        // The scheduled job is disabled in tests (C17-J7): it is created here on the application registry.
+        // The scheduled job is disabled in tests: it is created here on the application registry.
         ReservationExpiryJob(orderRepository, stockService, transactionTemplate, clock, meterRegistry)
 
         val result = mockMvc.get().uri("/actuator/prometheus").exchange()

@@ -12,7 +12,7 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import java.math.BigDecimal
 
-/** One product of an order; price and weight are copied from the catalog at creation (A8). */
+/** One product of an order; price and weight are copied from the catalog at creation, immune to later catalog changes. */
 @Entity
 @Table(name = "order_line")
 class OrderLine(

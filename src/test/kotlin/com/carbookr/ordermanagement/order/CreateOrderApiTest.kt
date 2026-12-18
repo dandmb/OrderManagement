@@ -85,7 +85,7 @@ class CreateOrderApiTest {
             }
             """,
         )
-        // C15-K5, Q13: the nullable fields are always present, after the existing ones.
+        // The nullable fields are always present, after the existing ones.
         assertThat(result.body()).endsWith("\"reservationExpiresAt\":\"2026-12-15T10:15:00Z\",\"cancellationReason\":null}")
         // Lines are returned by ascending product id, whatever the request order.
         assertThat(JsonPath.read<List<Number>>(result.body(), "$.lines[*].productId").map { it.toLong() })

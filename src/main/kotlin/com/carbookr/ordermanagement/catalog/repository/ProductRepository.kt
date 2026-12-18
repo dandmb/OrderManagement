@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param
 interface ProductRepository : JpaRepository<Product, Long> {
 
     /**
-     * Atomic conditional decrement (A13, C6): the row lock taken by the UPDATE serializes concurrent
+     * Atomic conditional decrement: the row lock taken by the UPDATE serializes concurrent
      * reservations and the condition is re-evaluated on the committed value, so the stock never goes negative.
      * Returns the number of updated rows: 0 when the stock is insufficient.
      */
@@ -23,7 +23,7 @@ interface ProductRepository : JpaRepository<Product, Long> {
     fun decrementStock(@Param("productId") productId: Long, @Param("quantity") quantity: Int): Int
 
     /**
-     * Atomic increment (A5, C16-L5): computed by the database on the committed value, never lost to a concurrent write.
+     * Atomic increment: computed by the database on the committed value, never lost to a concurrent write.
      */
     @Modifying
     @Query("update Product p set p.stockQuantity = p.stockQuantity + :quantity where p.id = :productId")

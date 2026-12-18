@@ -5,7 +5,7 @@ spring:
     default: dev
   jackson:
     mapper:
-      # Strict JSON types (C12): "quantity": "2" is a type error (400), not coerced to 2.
+      # Strict JSON types: "quantity": "2" is a type error (400), not coerced to 2.
       allow-coercion-of-scalars: false
     deserialization:
       # "quantity": 1.5 is a type error (400), not silently truncated to 1.

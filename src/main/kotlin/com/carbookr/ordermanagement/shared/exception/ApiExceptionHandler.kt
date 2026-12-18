@@ -21,7 +21,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.exc.MismatchedInputException
 
-/** Renders errors as `ProblemDetail` with a `code` property, without any technical detail (C11). */
+/** Renders errors as `ProblemDetail` with a `code` property, without any technical detail. */
 @RestControllerAdvice
 class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptionHandler() {
 
@@ -38,7 +38,7 @@ class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptio
         problem(BUSINESS_STATUSES.getValue(exception.code), exception.code, exception.message, exception.properties)
 
     /**
-     * `@Version` conflict (A13, C18). Safety net: confirmation, cancellation and the expiry job lock the order (C20),
+     * `@Version` conflict. Safety net: confirmation, cancellation and the expiry job lock the order,
      * so no known path produces this conflict. Says "the order": Order is the only versioned entity.
      */
     @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
@@ -60,12 +60,12 @@ class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptio
     ): ResponseEntity<Any> =
         validationError(ex.bindingResult.fieldErrors.map { InvalidField(it.field, it.defaultMessage ?: ValidationMessages.IS_INVALID) })
 
-    /** Inputs checked by a controller itself, e.g. the `id` of the URL or the page parameters (C14). */
+    /** Inputs checked by a controller itself, e.g. the `id` of the URL or the page parameters. */
     @ExceptionHandler(ValidationException::class)
     fun handleValidationException(ex: ValidationException): ResponseEntity<Any> =
         validationError(ex.errors.map { (field, message) -> InvalidField(field, message) })
 
-    /** Safety net: URL parameter that Spring cannot convert. The ids of the URL are read as text, then by `parsePathId` (C14). */
+    /** Safety net: URL parameter that Spring cannot convert. The ids of the URL are read as text, then by `parsePathId`. */
     override fun handleTypeMismatch(
         ex: TypeMismatchException,
         headers: HttpHeaders,
@@ -74,7 +74,7 @@ class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptio
     ): ResponseEntity<Any> =
         validationError(listOf(InvalidField(ex.propertyName ?: "value", invalidValueMessage(ex.requiredType))))
 
-    /** Unexpected error: logged with its stack trace, answered without any technical detail (C12). */
+    /** Unexpected error: logged with its stack trace, answered without any technical detail. */
     @ExceptionHandler(Exception::class)
     fun handleUnexpectedException(exception: Exception): ResponseEntity<Any> {
         logger.error("Unexpected error", exception)
@@ -82,7 +82,7 @@ class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptio
     }
 
     /**
-     * Every other Spring MVC error (405, 415, argument type mismatch...) gets a `code` too (C12):
+     * Every other Spring MVC error (405, 415, argument type mismatch...) gets a `code` too:
      * VALIDATION_ERROR for a 400, otherwise the name of the HTTP status (e.g. METHOD_NOT_ALLOWED).
      */
     override fun createResponseEntity(

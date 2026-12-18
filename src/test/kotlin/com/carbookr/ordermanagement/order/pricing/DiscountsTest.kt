@@ -6,7 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import java.math.BigDecimal
 
-// BigDecimal.equals compares value AND scale: isEqualTo(BigDecimal("4.00")) also enforces 2 decimals (A7c).
+// BigDecimal.equals compares value AND scale: isEqualTo(BigDecimal("4.00")) also enforces 2 decimals.
 class DiscountsTest {
 
     @ParameterizedTest(name = "{1} on {0} -> {2}")

@@ -1,6 +1,6 @@
 package com.carbookr.ordermanagement.order.entity
 
-/** Why an order ended as CANCELLED (A6). */
+/** Why an order ended as CANCELLED. */
 enum class CancellationReason {
     CUSTOMER_REQUEST,
     RESERVATION_EXPIRED,

@@ -52,7 +52,7 @@ class StockServiceTest {
             .query(Long::class.java)
             .list()
 
-    // --- Reservation (C6) ----------------------------------------------------------------------------------------
+    // --- Reservation ---------------------------------------------------------------------------------------------
 
     @Test
     fun `reserving takes exactly the given quantity of each product`() {
@@ -76,7 +76,7 @@ class StockServiceTest {
         assertThat(data.stockOf(product)).isEqualTo(3)
     }
 
-    /** Products are updated, hence locked, by ascending id whatever the order of the map (C6): no deadlock cycle. */
+    /** Products are updated, hence locked, by ascending id whatever the order of the map: no deadlock cycle. */
     @Test
     fun `products are reserved by ascending id whatever the order of the given map`() {
         val low = data.createProduct("10.00", "0.100", stock = 1)
@@ -91,7 +91,7 @@ class StockServiceTest {
         assertThat(writeOrder).containsExactly(low, middle, high)
     }
 
-    // --- Release (C16-L5) ----------------------------------------------------------------------------------------
+    // --- Release -------------------------------------------------------------------------------------------------
 
     @Test
     fun `releasing gives back exactly the given quantity of each product`() {
@@ -116,7 +116,7 @@ class StockServiceTest {
         assertThat(data.stockOf(product)).isEqualTo(5)
     }
 
-    /** Same order as the reservation (C6): concurrent reservations and releases lock products in one order. */
+    /** Same order as the reservation: concurrent reservations and releases lock products in one order. */
     @Test
     fun `products are released by ascending id whatever the order of the given map`() {
         val low = data.createProduct("10.00", "0.100", stock = 1)

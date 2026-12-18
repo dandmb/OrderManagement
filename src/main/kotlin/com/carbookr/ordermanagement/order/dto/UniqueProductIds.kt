@@ -7,7 +7,7 @@ import jakarta.validation.ConstraintValidatorContext
 import jakarta.validation.Payload
 import kotlin.reflect.KClass
 
-/** A product appears at most once in an order (A11): duplicates are refused, never merged. */
+/** A product appears at most once in an order: duplicates are refused, never merged. */
 @Target(AnnotationTarget.FIELD)
 @Retention(AnnotationRetention.RUNTIME)
 @Constraint(validatedBy = [UniqueProductIdsValidator::class])

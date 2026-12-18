@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder
 
-/** The `id` of the URL is read as text, then strictly by [parsePathId], as for the list of a customer (C14). */
+/** The `id` of the URL is read as text, then strictly by [parsePathId], as for the list of a customer. */
 @RestController
 @RequestMapping("/orders")
 class OrderController(private val orderService: OrderService) {
@@ -51,7 +51,7 @@ class OrderController(private val orderService: OrderService) {
         @Parameter(description = ORDER_ID, schema = Schema(type = "integer", format = "int64")) @PathVariable id: String,
     ): OrderResponse = orderService.getOrder(parsePathId(id))
 
-    /** No request body: any body or content type sent is ignored (Q14). */
+    /** No request body: any body or content type sent is ignored. */
     @Operation(summary = "Confirm a PENDING order within 15 minutes of its creation")
     @ApiResponse(responseCode = "200", description = "The confirmed order")
     @ApiResponse(responseCode = "400", description = INVALID_ID)
@@ -65,7 +65,7 @@ class OrderController(private val orderService: OrderService) {
         @Parameter(description = ORDER_ID, schema = Schema(type = "integer", format = "int64")) @PathVariable id: String,
     ): OrderResponse = orderService.confirmOrder(parsePathId(id))
 
-    /** No request body: any body or content type sent is ignored, as for the confirmation (Q14). */
+    /** No request body: any body or content type sent is ignored, as for the confirmation. */
     @Operation(summary = "Cancel an order within 24 hours of its creation and release its stock")
     @ApiResponse(responseCode = "200", description = "The cancelled order")
     @ApiResponse(responseCode = "400", description = INVALID_ID)

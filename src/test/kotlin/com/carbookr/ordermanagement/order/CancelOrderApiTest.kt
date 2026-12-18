@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult
 import java.net.URI
 import java.time.Instant
 
-/** `POST /orders/{id}/cancel` (CTT-11, C16): criteria CA1 to CA7 of the story. */
+/** `POST /orders/{id}/cancel` (CTT-11): criteria CA1 to CA7 of the story. */
 @SpringBootTest(
     properties = [
         "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.carbookr.ordermanagement.support.SqlStatementRecorder",
@@ -79,7 +79,7 @@ class CancelOrderApiTest {
         StoredOrder(it["status"], it["cancellation_reason"], storedInstant(it["reservation_expires_at"]), it["version"])
     }
 
-    // --- Nominal cancellation (L1, L3, A5) ------------------------------------------------------------------------
+    // --- Nominal cancellation -------------------------------------------------------------------------------------
 
     @Test
     fun `CA1 a pending order with several products is cancelled by its customer and its stock is given back exactly`() {
@@ -138,7 +138,7 @@ class CancelOrderApiTest {
         assertThat(data.stockOf(product)).isEqualTo(10)
     }
 
-    // --- 24-hour window (L2) --------------------------------------------------------------------------------------
+    // --- 24-hour window -------------------------------------------------------------------------------------------
 
     @Test
     fun `CA3 a cancellation at 23 h 59 min 59,999999 s is accepted`() {
@@ -181,7 +181,7 @@ class CancelOrderApiTest {
         assertThat(data.stockOf(product)).isEqualTo(8)
     }
 
-    // --- Expired reservation not processed by the job (L4) --------------------------------------------------------
+    // --- Expired reservation not processed by the job -------------------------------------------------------------
 
     @Test
     fun `CA4 a pending order past its reservation is cancelled by its customer, and its stock given back only once`() {
@@ -203,7 +203,7 @@ class CancelOrderApiTest {
         assertThat(data.stockOf(product)).isEqualTo(10)
     }
 
-    // --- Already cancelled (L3: status checked before the window) -------------------------------------------------
+    // --- Already cancelled (status checked before the window) -----------------------------------------------------
 
     @Test
     fun `CA5 cancelling a cancelled order is a 409 INVALID_ORDER_STATUS, even after 24 hours, and nothing is written`() {
@@ -234,7 +234,7 @@ class CancelOrderApiTest {
         assertThat(listOf(data.stockOf(productA), data.stockOf(productB))).containsExactly(10, 10)
     }
 
-    // --- URL errors (C13) -----------------------------------------------------------------------------------------
+    // --- URL errors -----------------------------------------------------------------------------------------------
 
     @ParameterizedTest(name = "/orders/{0}/cancel")
     @CsvSource(
@@ -260,7 +260,7 @@ class CancelOrderApiTest {
         assertThat(data.stockOf(product)).isEqualTo(9)
     }
 
-    // Spring would convert these notations to a Long (decimal, hexadecimal, trimmed): read strictly as in C14 instead.
+    // Spring would convert these notations to a Long (decimal, hexadecimal, trimmed): read strictly instead.
     @ParameterizedTest(name = "/orders/{0}<order id in base {1}>/cancel")
     @CsvSource("0x, 16", "%23, 16", "%20, 10")
     fun `an order id in hexadecimal or with a space is a 400 must be an integer, the order being unchanged`(prefix: String, radix: Int) {
@@ -323,7 +323,7 @@ class CancelOrderApiTest {
         assertThat(data.stockOf(product)).isEqualTo(10)
     }
 
-    // --- Performance and lock order (L5, CTT-19 CA5) ------------------------------------------------------------
+    // --- Performance and lock order (CTT-19 CA5) ----------------------------------------------------------------
 
     @Test
     fun `CTT-19 CA5 a cancellation locks the order alone, reads its lines, updates each stock, then updates the order last`() {

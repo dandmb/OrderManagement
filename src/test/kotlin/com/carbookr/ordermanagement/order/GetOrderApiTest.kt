@@ -205,7 +205,7 @@ class GetOrderApiTest {
         assertThat(result).bodyJson().extractingPath("$.detail").asString().contains("id")
     }
 
-    // Spring would convert these notations to a Long (decimal, hexadecimal, trimmed): read strictly as in C14 instead.
+    // Spring would convert these notations to a Long (decimal, hexadecimal, trimmed): read strictly instead.
     @ParameterizedTest(name = "/orders/{0}<order id in base {1}>")
     @CsvSource("0x, 16", "%23, 16", "%20, 10")
     fun `an order id in hexadecimal or with a space is a 400 must be an integer, even when it designates an existing order`(

@@ -1,6 +1,6 @@
 package com.carbookr.ordermanagement.shared
 
-/** Business error rendered as a `ProblemDetail` carrying [code] and [properties] (C11); public API of `shared`. */
+/** Business error rendered as a `ProblemDetail` carrying [code] and [properties]; public API of `shared`. */
 abstract class BusinessException(
     val code: String,
     message: String,

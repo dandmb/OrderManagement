@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.Arguments.arguments
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
-// BigDecimal.equals compares value AND scale, and so does PriceBreakdown.equals: 2 decimals are enforced (A7c).
+// BigDecimal.equals compares value AND scale, and so does PriceBreakdown.equals: 2 decimals are enforced.
 class OrderPricingTest {
 
     @ParameterizedTest(name = "CA{0}: {1} {2} -> total {9}")

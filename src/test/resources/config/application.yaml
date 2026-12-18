@@ -1,5 +1,5 @@
 # Test-only overrides, loaded on top of src/main/resources/application.yaml (classpath:/config/ has precedence).
 orders:
   expiration:
-    # The expiry job never runs in the background during tests: they call it directly with the controlled clock (C17-J7).
+    # The expiry job never runs in the background during tests: they call it directly with the controlled clock.
     enabled: false
