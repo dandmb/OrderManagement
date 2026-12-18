@@ -112,10 +112,11 @@ correspondance code → statut HTTP.
 - Observabilité : Actuator `health`, `info` (nom, version et date du build) et `prometheus`, avec des métriques métier
   (commandes expirées par le job, durée d'un passage du job, conflits de version), sans identifiant en étiquette.
 - Qualité : couverture JaCoCo bloquante (90 % des lignes, 80 % des branches) ; ktlint (style officiel, 140 colonnes)
-  bloquant dans le build ; Dependabot hebdomadaire (Gradle, GitHub Actions, images Docker), PR vers `develop`.
+  bloquant dans le build ; Dependabot hebdomadaire (Gradle, GitHub Actions, images Docker), PR vers `develop`,
+  sans changement de version majeure de Java (21).
 - Livraison de l'application : `Dockerfile` multi-étapes (JRE 21, utilisateur non root, contrôle de santé, profil `prod`
   par défaut) ; dans le compose, service `app` sous le profil `app`, en profil `dev` pour la démonstration
-  (`docker compose --profile app up -d --build`) ; l'image est construite par la CI, sans publication.
+  (`docker compose --profile app up -d --build`) ; l'image est construite par la CI (couches en cache GitHub), sans publication.
 
 ## 5. Organisation
 
