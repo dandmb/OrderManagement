@@ -228,7 +228,10 @@ Chacun de ces cas a un test déterministe (transactions entrelacées dans un ord
   métriques métier (commandes expirées par le job, durée d'un passage du job, conflits de version).
 - **TDD** : chaque comportement a d'abord eu son test en échec, tracé dans le journal des agents.
 - **Recette** : chaque fonctionnalité a été vérifiée en boîte noire par HTTP ([`docs/recette/`](docs/recette/)),
-  et la collection Postman est rejouée à chaque fonctionnalité.
+  et la collection Postman est rejouée à chaque fonctionnalité. Avant la livraison, une recette de non-régression
+  de toute la v1 ([`docs/recette/recette-v1.md`](docs/recette/recette-v1.md)) : 183 cas, sans anomalie. Pour la
+  rejouer sur l'application lancée en profil `dev` sur le port 8081, sans dépendance :
+  `python3 docs/recette/scripts/recette-v1.py` et `node docs/recette/scripts/postman-runner.mjs`.
 - **Audit de simplicité** en fin de développement ([`docs/audit-simplification.md`](docs/audit-simplification.md)) :
   environ 1 300 lignes nettes retirées (doublons de tests, abstractions inutiles) sans changer le comportement.
 

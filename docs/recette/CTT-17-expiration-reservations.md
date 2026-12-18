@@ -1,5 +1,7 @@
 # Recette CTT-17 — expiration automatique des réservations (job planifié)
 
+> Script d'origine non conservé ; la non-régression est couverte par `docs/recette/scripts/recette-v1.py` (recette v1, 2026-12-18).
+
 Branche `feature/CTT-17-expiration-reservations`. Sources des attendus : story CTT-17 (CA1 à CA10, validée le 2026-12-16) et `docs/decisions.md` (C16b, C17, C18). Code source et PDF non lus.
 
 ## Méthode et limites
