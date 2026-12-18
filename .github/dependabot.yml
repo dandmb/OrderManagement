@@ -22,6 +22,11 @@ updates:
     target-branch: develop
     schedule:
       interval: weekly
+    # The Java version (21) is a lead decision, aligned with the Gradle toolchain: only patch and minor updates of
+    # the base images are proposed, never a new major Java version.
+    ignore:
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-images:
         patterns: ["*"]
