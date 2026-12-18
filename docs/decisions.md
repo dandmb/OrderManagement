@@ -109,7 +109,13 @@ correspondance code → statut HTTP.
   unicité `order_line(order_id, product_id)`, clés étrangères ; `open-in-view=false`, fetch join, nombre de requêtes testé.
 - Deux profils : `dev` (par défaut : base du compose, Swagger ouvert, données de démonstration chargées depuis
   `db/dev`) et `prod` (base fournie par `DB_URL`, `DB_USER`, `DB_PASSWORD`, Swagger désactivé, sans données de démonstration).
-- Actuator (`health`, `info`) ; couverture JaCoCo bloquante : 90 % des lignes, 80 % des branches.
+- Observabilité : Actuator `health`, `info` (nom, version et date du build) et `prometheus`, avec des métriques métier
+  (commandes expirées par le job, durée d'un passage du job, conflits de version), sans identifiant en étiquette.
+- Qualité : couverture JaCoCo bloquante (90 % des lignes, 80 % des branches) ; ktlint (style officiel, 140 colonnes)
+  bloquant dans le build ; Dependabot hebdomadaire (Gradle, GitHub Actions, images Docker), PR vers `develop`.
+- Livraison de l'application : `Dockerfile` multi-étapes (JRE 21, utilisateur non root, contrôle de santé, profil `prod`
+  par défaut) ; dans le compose, service `app` sous le profil `app`, en profil `dev` pour la démonstration
+  (`docker compose --profile app up -d --build`) ; l'image est construite par la CI, sans publication.
 
 ## 5. Organisation
 
@@ -127,7 +133,9 @@ correspondance code → statut HTTP.
 
 - Branches : `feature/CTT-n-<sujet>` depuis `develop`, PR vers `develop` ; `main` reçoit les livraisons (tag `vX.Y.Z`).
   CI sur toutes les PR et sur `develop` et `main`. Seul le lead commite et pousse.
-- Livraison : `v1.0.0`, API non sécurisée. Non réalisée, citée en évolution : sécurisation JWT (v2.0.0).
+- Livraison : `v1.0.0`, API non sécurisée : les routes et `/actuator/prometheus` sont accessibles sans
+  authentification (choix assumé pour la v1). Non réalisées, citées en évolution : sécurisation JWT (v2.0.0),
+  publication automatique de l'image à la fusion vers `main`.
 
 ## 6. Limites connues
 

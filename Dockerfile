@@ -12,6 +12,8 @@ RUN ./gradlew --no-daemon bootJar -x test
 FROM eclipse-temurin:21-jre-alpine
 RUN addgroup -S app && adduser -S app -G app
 WORKDIR /app
+# Production profile by default; docker compose overrides it with `dev` for the demonstration data.
+ENV SPRING_PROFILES_ACTIVE=prod
 COPY --from=build /workspace/build/libs/order-management-*.jar app.jar
 USER app
 EXPOSE 8080

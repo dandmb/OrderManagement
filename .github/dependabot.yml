@@ -17,3 +17,11 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    groups:
+      docker-images:
+        patterns: ["*"]

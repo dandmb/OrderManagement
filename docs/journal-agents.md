@@ -1,8 +1,9 @@
 # Journal IA : interventions des agents et décisions du lead
 
-Deux parties, qui servent de base à la section « ce que j'ai corrigé ou retravaillé par rapport à l'IA » du README :
+Trois parties, qui servent de base à la section « démarche » du README :
 1. **Interventions des agents** : ce que chaque agent a reçu, produit, et la décision de Dan.
 2. **Propositions et décisions de Dan** : toutes les discussions de pilotage (proposition de l'IA, position de Dan, décision retenue).
+3. **Remises en cause des choix de l'IA par Dan** : synthèse des propositions refusées, corrigées ou simplifiées.
 
 ## 1. Interventions des agents
 
@@ -90,6 +91,8 @@ Deux parties, qui servent de base à la section « ce que j'ai corrigé ou retra
 | 2026-12-18 | CTT-24 étape 9 (rec. 3) | agent principal | README | Lancement tout en conteneurs, métriques et info, données de démonstration en dev, phrase inexacte sur les erreurs corrigée, lecture stricte des id, exceptions sans HTTP, qualité (460 tests, 97 % / 85 %, Dependabot, test des règles cachées), limite « API non sécurisée », évaluation de l'expert et documents |
 | 2026-12-18 | CTT-24 ktlint (rec. 8) | dev | ktlint dans le build et la CI | Plugin 15.0.1 / ktlint 1.8.0, style `ktlint_official`, 140 colonnes, rattaché à `check` ; règle de résolution limitée à ktlint (compilateur 2.2.21, le 2.4 aligné par Spring le faisait planter) ; règles assouplies justifiées dans `.editorconfig` ; reformatage en commit séparé (38 fichiers, +232 / −195) ; preuve : une espace fautive fait échouer `ktlintMainSourceSetCheck`. Revérifié par l'agent principal : build 460/0 |
 | 2026-12-18 | CTT-25 Outillage agents | agent principal | Garde-fous et skill | `.claude/settings.json` (règles `deny` sur l'écriture de l'historique Git et la lecture du PDF) et hook `PreToolUse` `.claude/hooks/guard.py` sur Bash, Read et Grep ; test du garde-fou (`guard_test.py`, ajouté à la CI) ; démonstration dans la session : commit, tag et lecture du PDF par le shell refusés par le hook, `Read` du PDF refusé par la permission, aucun commit ni tag créé ; un faux positif (`tag -l`, lecture seule) corrigé et ajouté aux tests ; faux positif assumé : une commande dont le texte cite une commande interdite est bloquée ; skill `/nouvelle-story` (chargée aussitôt par Claude Code), CLAUDE.md réduit à un renvoi, tableau des cinq notions dans le README et `decisions.md` |
+| 2026-12-18 | Revue finale avant livraison | reviewer | Diff depuis la première évaluation (89 fichiers) | Build vert (460 tests, 96,9 % / 84,1 %) ; recommandations de l'expert : 8 traitées sur 9, la 7 partielle (scripts de recette non versionnés) ; aucune régression ; 0 bloquante, 3 importantes (garde-fou inopérant sous Python 3.9 car il plante avec le code 1, contournements `git -c … commit`, `reset --soft`, `gh pr merge`…, `decisions.md` en retard sur Prometheus, Docker, ktlint, Dependabot), 7 mineures |
+| 2026-12-18 | CTT-26 Corrections revue finale | dev | Garde-fou, Docker, CI | `guard.py` réécrit : compatible Python 3.9, refuse en cas d'erreur interne, options globales de git ignorées, `reset` autorisé seulement seul ou `-- chemins`, `update-ref`, `branch -f`, `clean -f`, `gh pr merge/create` bloqués, commande repérée seulement en tête (faux positifs de `grep` supprimés) ; 12 tests (~98 cas), verts sous Python 3.14 et 3.9 ; profil `prod` par défaut dans l'image, `docker build` en CI, Dependabot Docker. Revérifié par l'agent principal : tests sous les deux Python, refus réels de `git -c … commit` et `gh pr merge` dans la session, `grep` d'une phrase interdite accepté, build vert. Limite assumée : un texte qui contient une commande interdite dans un heredoc ou entre backticks est refusé ; on l'écrit alors par un fichier |
 
 ## 2. Propositions et décisions de Dan
 
@@ -164,6 +167,8 @@ Deux parties, qui servent de base à la section « ce que j'ai corrigé ou retra
 | 2026-12-18 | Longueur de ligne ktlint | Le reformatage à 120 colonnes (consigne de l'IA) coupait mécaniquement 213 lignes (+650 / −284) ; l'IA recommande 140, valeur par défaut de `ktlint_official`, diff environ quatre fois plus petit et code plus lisible | Choisit 140 colonnes | Reformatage refait à 140 |
 | 2026-12-18 | CTT-25 : compléter l'outillage agents | — | Après un échange sur les notions de Claude Code, Dan constate que les hooks/permissions et les skills manquent : les garde-fous (« seul Dan commite », PDF interdit) ne reposaient que sur les consignes, et le workflow était recopié dans CLAUDE.md ; il demande de les ajouter pour les imposer techniquement et montrer la maîtrise des cinq notions | Ticket CTT-25 |
 | 2026-12-18 | Proposition CTT-25 | Liste précise des commandes Git bloquées et autorisées (pull --ff-only, checkout, stash restent permis pour préparer les branches), blocage du PDF par Bash, Read et Grep, test du garde-fou ajouté à la CI, skill `/nouvelle-story`, tableau des cinq notions | Validé (« écris ») | Garde-fous et skill en place |
+| 2026-12-18 | Revue finale avant livraison | Corriger les 3 importantes (garde-fou robuste sous Python 3.9 et bloquant en cas d'erreur, contournements fermés, `decisions.md` à jour) et les mineures (faux positifs réduits, profil `prod` par défaut dans l'image, image construite par la CI, Dependabot Docker, script de recette versionné, chiffres du README) ; ne pas toucher aux commentaires de la migration V3 | Validé | Ticket CTT-26 |
+| 2026-12-18 | CTT-26 : commande interdite citée dans un texte | Le garde-fou ne distingue pas une commande d'un texte (heredoc, backticks) ; recommandation : garder le refus, un faux positif gêne peu alors qu'une brèche laisserait passer un commit ; on écrit alors le texte par un fichier | Validé | Limite documentée |
 
 ## 3. Remises en cause des choix de l'IA par Dan
 
