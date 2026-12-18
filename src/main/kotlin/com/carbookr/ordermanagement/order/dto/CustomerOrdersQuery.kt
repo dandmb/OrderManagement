@@ -30,11 +30,10 @@ data class CustomerOrdersQuery(val id: Long, val page: Int, val size: Int) {
             return CustomerOrdersQuery(id.toLong(), pageNumber, pageSize)
         }
 
-        private fun <T : Any> errorOf(field: String, value: T?, message: String, isValid: (T) -> Boolean): Pair<String, String>? =
-            when {
-                value == null -> field to ValidationMessages.MUST_BE_INTEGER
-                !isValid(value) -> field to message
-                else -> null
-            }
+        private fun <T : Any> errorOf(field: String, value: T?, message: String, isValid: (T) -> Boolean): Pair<String, String>? = when {
+            value == null -> field to ValidationMessages.MUST_BE_INTEGER
+            !isValid(value) -> field to message
+            else -> null
+        }
     }
 }

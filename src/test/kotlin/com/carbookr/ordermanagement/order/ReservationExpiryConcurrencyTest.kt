@@ -110,7 +110,12 @@ class ReservationExpiryConcurrencyTest {
         at("2026-12-15T10:30:00Z")
         val start = CountDownLatch(1)
 
-        val passes = (1..2).map { executor.submit { start.await(); job.expireReservations() } }
+        val passes = (1..2).map {
+            executor.submit {
+                start.await()
+                job.expireReservations()
+            }
+        }
         start.countDown()
         passes.forEach { it.get(30, TimeUnit.SECONDS) }
 
@@ -247,7 +252,10 @@ class ReservationExpiryConcurrencyTest {
         at("2026-12-15T10:20:00Z")
         val start = CountDownLatch(1)
 
-        val pass = executor.submit { start.await(); job.expireReservations() }
+        val pass = executor.submit {
+            start.await()
+            job.expireReservations()
+        }
         val cancellations = executor.submit<List<MockHttpServletResponse>> {
             start.await()
             orders.map { mockMvc.perform(post("/orders/$it/cancel")).andReturn().response }

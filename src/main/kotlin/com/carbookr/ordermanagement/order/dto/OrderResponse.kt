@@ -41,10 +41,7 @@ data class OrderResponse(
     }
 }
 
-data class CustomerResponse(
-    val id: Long,
-    val status: CustomerStatus,
-)
+data class CustomerResponse(val id: Long, val status: CustomerStatus)
 
 data class OrderLineResponse(
     val productId: Long,
@@ -54,8 +51,7 @@ data class OrderLineResponse(
     val lineAmount: BigDecimal,
 ) {
     companion object {
-        fun from(line: OrderLine) =
-            OrderLineResponse(line.productId, line.quantity, line.unitPrice, line.unitWeightKg, line.lineAmount)
+        fun from(line: OrderLine) = OrderLineResponse(line.productId, line.quantity, line.unitPrice, line.unitWeightKg, line.lineAmount)
     }
 }
 

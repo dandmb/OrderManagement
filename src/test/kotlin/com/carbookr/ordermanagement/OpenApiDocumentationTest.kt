@@ -89,7 +89,15 @@ class OpenApiDocumentationTest {
         val problem = "$.components.schemas.Problem"
 
         assertThat(apiDocs.read<Map<String, Any>>("$problem.properties").keys).contains(
-            "type", "title", "status", "detail", "instance", "code", "errors", "orderId", "currentStatus",
+            "type",
+            "title",
+            "status",
+            "detail",
+            "instance",
+            "code",
+            "errors",
+            "orderId",
+            "currentStatus",
         )
         assertThat(apiDocs.read<List<String>>("$problem.required")).contains("status", "code")
         assertThat(apiDocs.read<Map<String, Any>>("$problem.properties.errors.items.properties").keys)

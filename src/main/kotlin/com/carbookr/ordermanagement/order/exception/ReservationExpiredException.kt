@@ -4,8 +4,9 @@ import com.carbookr.ordermanagement.shared.BusinessException
 import java.time.Instant
 
 /** The stock reservation of the order is over: it can no longer be confirmed. */
-class ReservationExpiredException(orderId: Long, reservationExpiresAt: Instant) : BusinessException(
-    code = "RESERVATION_EXPIRED",
-    message = "Order $orderId can no longer be confirmed: its stock reservation expired at $reservationExpiresAt.",
-    properties = mapOf("orderId" to orderId),
-)
+class ReservationExpiredException(orderId: Long, reservationExpiresAt: Instant) :
+    BusinessException(
+        code = "RESERVATION_EXPIRED",
+        message = "Order $orderId can no longer be confirmed: its stock reservation expired at $reservationExpiresAt.",
+        properties = mapOf("orderId" to orderId),
+    )

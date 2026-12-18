@@ -60,8 +60,8 @@ interface OrderRepository : JpaRepository<Order, Long> {
      * Under PostgreSQL, Hibernate translates `PESSIMISTIC_WRITE` into `FOR NO KEY UPDATE`, equivalent here to
      * `FOR UPDATE`: it blocks the other updates of the order, not the inserts of rows referencing it.
      */
-    // Lock timeout -2 means "skip the rows locked by other transactions" (Hibernate `Timeouts.SKIP_LOCKED`).
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    // Lock timeout -2 means "skip the rows locked by other transactions" (Hibernate `Timeouts.SKIP_LOCKED`).
     @QueryHints(QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
     @Query("SELECT o FROM Order o WHERE o.id = :id AND o.status = PENDING AND o.reservationExpiresAt <= :now")
     fun lockExpiredPending(id: Long, now: Instant): Order?

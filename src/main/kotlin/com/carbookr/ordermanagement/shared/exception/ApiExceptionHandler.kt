@@ -71,8 +71,7 @@ class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptio
         headers: HttpHeaders,
         status: HttpStatusCode,
         request: WebRequest,
-    ): ResponseEntity<Any> =
-        validationError(listOf(InvalidField(ex.propertyName ?: "value", invalidValueMessage(ex.requiredType))))
+    ): ResponseEntity<Any> = validationError(listOf(InvalidField(ex.propertyName ?: "value", invalidValueMessage(ex.requiredType))))
 
     /** Unexpected error: logged with its stack trace, answered without any technical detail. */
     @ExceptionHandler(Exception::class)
@@ -97,12 +96,11 @@ class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptio
         return super.createResponseEntity(body, headers, statusCode, request)
     }
 
-    private fun codeOf(statusCode: HttpStatusCode): String =
-        if (statusCode.value() == HttpStatus.BAD_REQUEST.value()) {
-            "VALIDATION_ERROR"
-        } else {
-            HttpStatus.resolve(statusCode.value())?.name ?: "HTTP_${statusCode.value()}"
-        }
+    private fun codeOf(statusCode: HttpStatusCode): String = if (statusCode.value() == HttpStatus.BAD_REQUEST.value()) {
+        "VALIDATION_ERROR"
+    } else {
+        HttpStatus.resolve(statusCode.value())?.name ?: "HTTP_${statusCode.value()}"
+    }
 
     /** Malformed JSON or a value of the wrong type: the field is located from the parsing path, never echoed raw. */
     override fun handleHttpMessageNotReadable(
@@ -121,7 +119,10 @@ class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptio
     }
 
     /** 400 listing the invalid fields, sorted so that the response does not depend on the validation order. */
-    private fun validationError(errors: List<InvalidField>, fallbackDetail: String = ValidationMessages.INVALID_REQUEST): ResponseEntity<Any> {
+    private fun validationError(
+        errors: List<InvalidField>,
+        fallbackDetail: String = ValidationMessages.INVALID_REQUEST,
+    ): ResponseEntity<Any> {
         val sorted = errors.sortedWith(compareBy(InvalidField::field, InvalidField::message))
         val detail = if (sorted.isEmpty()) {
             fallbackDetail
@@ -143,10 +144,9 @@ class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptio
         return ResponseEntity.status(status).body(problem)
     }
 
-    private fun fieldPath(path: List<JacksonException.Reference>): String =
-        path.joinToString("") { reference ->
-            reference.propertyName?.let { ".$it" } ?: "[${reference.index}]"
-        }.removePrefix(".")
+    private fun fieldPath(path: List<JacksonException.Reference>): String = path.joinToString("") { reference ->
+        reference.propertyName?.let { ".$it" } ?: "[${reference.index}]"
+    }.removePrefix(".")
 
     private fun invalidValueMessage(targetType: Class<*>?): String = when {
         targetType?.isEnum == true -> "must be one of ${targetType.enumConstants.joinToString(", ", "[", "]")}"

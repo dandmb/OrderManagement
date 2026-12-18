@@ -188,7 +188,10 @@ class ReservationExpiryJobTest {
 
         job.expireReservations()
 
-        assertThat(orders.take(100).map(::storedOrder)).allMatch { it.status == "CANCELLED" && it.cancellationReason == "RESERVATION_EXPIRED" }
+        assertThat(orders.take(100).map(::storedOrder)).allMatch {
+            it.status == "CANCELLED" &&
+                it.cancellationReason == "RESERVATION_EXPIRED"
+        }
         assertThat(storedOrder(orders.last())).isEqualTo(StoredOrder("PENDING", null, Instant.parse("2026-12-15T10:16:41Z"), 0L))
         assertThat(data.stockOf(productA)).isEqualTo(100)
 
@@ -230,7 +233,14 @@ class ReservationExpiryJobTest {
         assertThat(listOf(data.stockOf(productA), data.stockOf(productB), data.stockOf(productC))).containsExactly(8, 4, 4)
         val order2Before = storedOrder(order2)
         at("2026-12-15T10:30:00Z")
-        val failingJob = ReservationExpiryJob(orderRepository, StockServiceFailingFor(productB, productRepository), transactionTemplate, clock, meterRegistry)
+        val failingJob =
+            ReservationExpiryJob(
+                orderRepository,
+                StockServiceFailingFor(productB, productRepository),
+                transactionTemplate,
+                clock,
+                meterRegistry,
+            )
         val beforeFirstPass = output.all.length
 
         failingJob.expireReservations()
@@ -281,7 +291,14 @@ class ReservationExpiryJobTest {
         val order2Before = storedOrder(order2)
         val order3Before = storedOrder(order3)
         at("2026-12-15T10:30:00Z")
-        val failingJob = ReservationExpiryJob(orderRepository, stockService, TransactionTemplateUnavailableFrom(2, transactionTemplate), clock, meterRegistry)
+        val failingJob =
+            ReservationExpiryJob(
+                orderRepository,
+                stockService,
+                TransactionTemplateUnavailableFrom(2, transactionTemplate),
+                clock,
+                meterRegistry,
+            )
         val beforeFirstPass = output.all.length
 
         failingJob.expireReservations()
@@ -354,7 +371,9 @@ class ReservationExpiryJobTest {
         )
         assertThat(lock)
             .startsWith("select o1_0.id,")
-            .endsWith("from orders o1_0 where o1_0.id=? and o1_0.status='pending' and o1_0.reservation_expires_at<=? for no key update of o1_0 skip locked")
+            .endsWith(
+                "from orders o1_0 where o1_0.id=? and o1_0.status='pending' and o1_0.reservation_expires_at<=? for no key update of o1_0 skip locked",
+            )
             .doesNotContain("join")
         assertThat(lines).contains("from order_line").doesNotContain("for ")
         assertThat(statements.last()).startsWith("update orders set").endsWith("where id=? and version=?")

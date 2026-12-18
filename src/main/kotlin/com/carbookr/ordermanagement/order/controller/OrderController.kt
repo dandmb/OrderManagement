@@ -36,7 +36,9 @@ class OrderController(private val orderService: OrderService) {
     @ApiResponse(responseCode = "409", description = "INSUFFICIENT_STOCK: a line exceeds the stock, the whole order is refused")
     @ApiResponse(responseCode = "422", description = "UNKNOWN_CUSTOMER or UNKNOWN_PRODUCT: unknown reference in the request body")
     @PostMapping
-    fun createOrder(@Valid @RequestBody request: CreateOrderRequest): ResponseEntity<OrderResponse> {
+    fun createOrder(
+        @Valid @RequestBody request: CreateOrderRequest,
+    ): ResponseEntity<OrderResponse> {
         val order = orderService.createOrder(request)
         val location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(order.id).toUri()
         return ResponseEntity.created(location).body(order)

@@ -154,9 +154,11 @@ class CreateOrderApiTest {
             .containsExactly(BigDecimal("105.00"), BigDecimal("5.25"), BigDecimal("0.00"), BigDecimal("2.00"), BigDecimal("101.75"))
         assertThat((row["created_at"] as Timestamp).toInstant()).isEqualTo(Instant.parse("2026-12-15T10:00:00Z"))
         assertThat((row["reservation_expires_at"] as Timestamp).toInstant()).isEqualTo(Instant.parse("2026-12-15T10:15:00Z"))
-        assertThat(data.orderLineRows(orderId).map {
-            listOf(it["product_id"], it["quantity"], it["unit_price"], it["unit_weight_kg"], it["line_amount"])
-        }).containsExactly(
+        assertThat(
+            data.orderLineRows(orderId).map {
+                listOf(it["product_id"], it["quantity"], it["unit_price"], it["unit_weight_kg"], it["line_amount"])
+            },
+        ).containsExactly(
             listOf(productA, 2, BigDecimal("40.00"), BigDecimal("0.500"), BigDecimal("80.00")),
             listOf(productB, 1, BigDecimal("25.00"), BigDecimal("0.300"), BigDecimal("25.00")),
         )
@@ -429,6 +431,7 @@ class CreateOrderApiTest {
         )
 
         @JvmStatic
+        @Suppress("ktlint:standard:argument-list-wrapping", "ktlint:standard:max-line-length")
         fun invalidBodies(): List<Arguments> = listOf(
             arguments("no line", """{"customerId":{K},"shippingZone":"FRANCE","lines":[]}""", "lines"),
             arguments("lines absent", """{"customerId":{K},"shippingZone":"FRANCE"}""", "lines"),

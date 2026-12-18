@@ -14,10 +14,8 @@ import jakarta.persistence.Table
 class Customer(
     @Id
     val id: Long,
-
     @Column(nullable = false)
     val name: String,
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     val status: CustomerStatus,

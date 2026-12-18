@@ -29,20 +29,15 @@ import java.time.temporal.ChronoUnit
 class Order private constructor(
     @Column(name = "customer_id", nullable = false, updatable = false)
     val customerId: Long,
-
     @Enumerated(EnumType.STRING)
     @Column(name = "customer_status", nullable = false, updatable = false)
     val customerStatus: CustomerStatus,
-
     @Enumerated(EnumType.STRING)
     @Column(name = "shipping_zone", nullable = false, updatable = false)
     val shippingZone: ShippingZone,
-
     amount: PriceBreakdown,
-
     @Column(name = "created_at", nullable = false, updatable = false)
     val createdAt: Instant,
-
     reservationExpiresAt: Instant,
 ) {
     @Id
@@ -97,8 +92,11 @@ class Order private constructor(
     /** PENDING -> CONFIRMED strictly before the stored deadline, which is cleared; a refusal changes nothing. */
     fun confirm(now: Instant) {
         if (status != OrderStatus.PENDING) {
-            throw if (cancellationReason == CancellationReason.RESERVATION_EXPIRED) reservationExpiredException()
-                  else InvalidOrderStatusException(savedId(), status, "only a PENDING order can be confirmed")
+            throw if (cancellationReason == CancellationReason.RESERVATION_EXPIRED) {
+                reservationExpiredException()
+            } else {
+                InvalidOrderStatusException(savedId(), status, "only a PENDING order can be confirmed")
+            }
         }
         if (!now.isBefore(checkNotNull(reservationExpiresAt))) throw reservationExpiredException()
         status = OrderStatus.CONFIRMED

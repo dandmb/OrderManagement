@@ -25,7 +25,9 @@ class UniqueProductIdsValidator : ConstraintValidator<UniqueProductIds, List<Cre
 
         // Only digits are interpolated in the template: no expression language injection is possible.
         context.disableDefaultConstraintViolation()
-        context.buildConstraintViolationWithTemplate("${ValidationMessages.DUPLICATE_PRODUCT_ID} (duplicates: ${duplicates.joinToString()})")
+        context.buildConstraintViolationWithTemplate(
+            "${ValidationMessages.DUPLICATE_PRODUCT_ID} (duplicates: ${duplicates.joinToString()})",
+        )
             .addConstraintViolation()
         return false
     }

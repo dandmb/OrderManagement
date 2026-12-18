@@ -20,16 +20,24 @@ interface ProductRepository : JpaRepository<Product, Long> {
         where p.id = :productId and p.stockQuantity >= :quantity
         """,
     )
-    fun decrementStock(@Param("productId") productId: Long, @Param("quantity") quantity: Int): Int
+    fun decrementStock(
+        @Param("productId") productId: Long,
+        @Param("quantity") quantity: Int,
+    ): Int
 
     /**
      * Atomic increment: computed by the database on the committed value, never lost to a concurrent write.
      */
     @Modifying
     @Query("update Product p set p.stockQuantity = p.stockQuantity + :quantity where p.id = :productId")
-    fun incrementStock(@Param("productId") productId: Long, @Param("quantity") quantity: Int)
+    fun incrementStock(
+        @Param("productId") productId: Long,
+        @Param("quantity") quantity: Int,
+    )
 
     /** Current stock read from the database (bypasses entities possibly cached in the persistence context). */
     @Query("select p.stockQuantity from Product p where p.id = :productId")
-    fun findStockQuantity(@Param("productId") productId: Long): Int?
+    fun findStockQuantity(
+        @Param("productId") productId: Long,
+    ): Int?
 }

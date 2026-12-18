@@ -18,13 +18,10 @@ import java.math.BigDecimal
 class OrderLine(
     @Column(name = "product_id", nullable = false, updatable = false)
     val productId: Long,
-
     @Column(nullable = false, updatable = false)
     val quantity: Int,
-
     @Column(name = "unit_price", nullable = false, updatable = false)
     val unitPrice: BigDecimal,
-
     @Column(name = "unit_weight_kg", nullable = false, updatable = false)
     val unitWeightKg: BigDecimal,
 ) {

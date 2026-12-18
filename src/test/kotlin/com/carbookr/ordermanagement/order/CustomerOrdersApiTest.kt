@@ -72,8 +72,7 @@ class CustomerOrdersApiTest {
     private fun listOrders(customerId: Any, query: String = ""): MvcTestResult =
         mockMvc.get().uri("/customers/$customerId/orders$query").exchange()
 
-    private fun MvcTestResult.contentIds(): List<Long> =
-        JsonPath.read<List<Number>>(body(), "$.content[*].id").map { it.toLong() }
+    private fun MvcTestResult.contentIds(): List<Long> = JsonPath.read<List<Number>>(body(), "$.content[*].id").map { it.toLong() }
 
     private fun MvcTestResult.contentTotals(): List<String> =
         JsonPath.read<List<Number>>(body(), "$.content[*].amount.total").map { it.toString() }
@@ -341,7 +340,9 @@ class CustomerOrdersApiTest {
     ) {
         val customer = data.createCustomer("STANDARD")
 
-        val result = mockMvc.get().uri(URI.create("/customers/$customer/orders?$query")).header(HttpHeaders.ACCEPT_LANGUAGE, "fr-FR").exchange()
+        val result = mockMvc.get().uri(
+            URI.create("/customers/$customer/orders?$query"),
+        ).header(HttpHeaders.ACCEPT_LANGUAGE, "fr-FR").exchange()
 
         assertProblem(result, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR")
         assertThat(result.errors()).containsExactly(field to message)
@@ -423,9 +424,7 @@ class CustomerOrdersApiTest {
     // --- Performance (no N+1, pagination in the database) --------------------------------------------------------
 
     @Test
-    fun `listing runs the same small number of SQL statements whatever the page size and the number of lines`(
-        output: CapturedOutput,
-    ) {
+    fun `listing runs the same small number of SQL statements whatever the page size and the number of lines`(output: CapturedOutput) {
         val p1 = data.createProduct("10.00", "0.100", stock = 100)
         val p2 = data.createProduct("10.00", "0.100", stock = 100)
         val p3 = data.createProduct("10.00", "0.100", stock = 100)

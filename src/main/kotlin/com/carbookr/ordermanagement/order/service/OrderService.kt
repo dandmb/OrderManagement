@@ -65,8 +65,8 @@ class OrderService(
      * One page of the customer's orders, most recent first, as stored.
      * Paginated in the database without fetching collections, then the page is loaded with its lines in one query:
      * the number of SQL statements does not depend on the page size nor on the number of lines.
+     * Count and page must read the same PostgreSQL snapshot: READ COMMITTED takes one per statement.
      */
-    // Count and page must read the same PostgreSQL snapshot: READ COMMITTED takes one per statement.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun listCustomerOrders(customerId: Long, page: Int, size: Int): OrderPageResponse {
         if (customerService.findStatus(customerId) == null) throw CustomerNotFoundException(customerId)

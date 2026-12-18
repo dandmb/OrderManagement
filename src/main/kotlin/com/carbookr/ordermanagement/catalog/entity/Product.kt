@@ -12,16 +12,12 @@ import java.math.BigDecimal
 class Product(
     @Id
     val id: Long,
-
     @Column(nullable = false)
     val name: String,
-
     @Column(name = "unit_price", nullable = false)
     val unitPrice: BigDecimal,
-
     @Column(name = "unit_weight_kg", nullable = false)
     val unitWeightKg: BigDecimal,
-
     @Column(name = "stock_quantity", nullable = false)
     val stockQuantity: Int,
 )

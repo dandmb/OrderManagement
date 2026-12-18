@@ -20,19 +20,18 @@ class TestData(private val jdbc: JdbcClient) {
             .single()
             .also { customerIds += it }
 
-    fun createProduct(unitPrice: String, unitWeightKg: String, stock: Int): Long =
-        jdbc.sql(
-            """
+    fun createProduct(unitPrice: String, unitWeightKg: String, stock: Int): Long = jdbc.sql(
+        """
             INSERT INTO product (name, unit_price, unit_weight_kg, stock_quantity)
             VALUES ('Test product', :price, :weight, :stock) RETURNING id
             """,
-        )
-            .param("price", BigDecimal(unitPrice))
-            .param("weight", BigDecimal(unitWeightKg))
-            .param("stock", stock)
-            .query(Long::class.java)
-            .single()
-            .also { productIds += it }
+    )
+        .param("price", BigDecimal(unitPrice))
+        .param("weight", BigDecimal(unitWeightKg))
+        .param("stock", stock)
+        .query(Long::class.java)
+        .single()
+        .also { productIds += it }
 
     fun stockOf(productId: Long): Int =
         jdbc.sql("SELECT stock_quantity FROM product WHERE id = :id").param("id", productId).query(Int::class.java).single()

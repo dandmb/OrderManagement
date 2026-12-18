@@ -46,11 +46,10 @@ class StockServiceTest {
     }
 
     /** Ids of [products] in the order this transaction updated them: `cmin` of an updated row is its statement number. */
-    private fun idsInWriteOrder(products: List<Long>) =
-        jdbc.sql("SELECT id FROM product WHERE id IN (:ids) ORDER BY cmin::text::int")
-            .param("ids", products)
-            .query(Long::class.java)
-            .list()
+    private fun idsInWriteOrder(products: List<Long>) = jdbc.sql("SELECT id FROM product WHERE id IN (:ids) ORDER BY cmin::text::int")
+        .param("ids", products)
+        .query(Long::class.java)
+        .list()
 
     // --- Reservation ---------------------------------------------------------------------------------------------
 

@@ -175,8 +175,11 @@ class CancelOrderApiTest {
         assertThat(result.json("$.detail"))
             .isEqualTo("Order $orderId can no longer be cancelled: the 24-hour cancellation window ended at 2026-12-16T10:00:00Z.")
         assertThat(getOrder(orderId).body()).isEqualTo(before)
-        val expected = if (confirmed) StoredOrder("CONFIRMED", null, null, storedBefore.version)
-                       else StoredOrder("PENDING", null, Instant.parse("2026-12-15T10:15:00Z"), storedBefore.version)
+        val expected = if (confirmed) {
+            StoredOrder("CONFIRMED", null, null, storedBefore.version)
+        } else {
+            StoredOrder("PENDING", null, Instant.parse("2026-12-15T10:15:00Z"), storedBefore.version)
+        }
         assertThat(storedOrder(orderId)).isEqualTo(expected)
         assertThat(data.stockOf(product)).isEqualTo(8)
     }

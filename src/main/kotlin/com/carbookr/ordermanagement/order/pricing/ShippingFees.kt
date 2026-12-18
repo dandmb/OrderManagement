@@ -17,20 +17,26 @@ object ShippingFees {
     /** Free shipping in France is based on the gross subtotal, before any discount. */
     fun shippingFee(zone: ShippingZone, grossSubtotal: BigDecimal, totalWeightKg: BigDecimal): BigDecimal {
         val fee = when (zone) {
-            ShippingZone.FRANCE ->
+            ShippingZone.FRANCE -> {
                 if (grossSubtotal > FRANCE_FREE_SHIPPING_THRESHOLD) BigDecimal.ZERO else franceFee(totalWeightKg)
-            ShippingZone.EUROPE -> EUROPE_BASE_FEE + EUROPE_FEE_PER_KG * startedKilos(totalWeightKg)
-            ShippingZone.WORLD -> WORLD_BASE_FEE + WORLD_FEE_PER_KG * startedKilos(totalWeightKg)
+            }
+
+            ShippingZone.EUROPE -> {
+                EUROPE_BASE_FEE + EUROPE_FEE_PER_KG * startedKilos(totalWeightKg)
+            }
+
+            ShippingZone.WORLD -> {
+                WORLD_BASE_FEE + WORLD_FEE_PER_KG * startedKilos(totalWeightKg)
+            }
         }
         return fee.roundToCents()
     }
 
-    private fun franceFee(totalWeightKg: BigDecimal): BigDecimal =
-        if (totalWeightKg > FRANCE_FREE_WEIGHT_KG) {
-            FRANCE_FEE_PER_KG * startedKilos(totalWeightKg - FRANCE_FREE_WEIGHT_KG)
-        } else {
-            BigDecimal.ZERO
-        }
+    private fun franceFee(totalWeightKg: BigDecimal): BigDecimal = if (totalWeightKg > FRANCE_FREE_WEIGHT_KG) {
+        FRANCE_FEE_PER_KG * startedKilos(totalWeightKg - FRANCE_FREE_WEIGHT_KG)
+    } else {
+        BigDecimal.ZERO
+    }
 
     /** Every started kilo is charged. */
     private fun startedKilos(weightKg: BigDecimal): BigDecimal = weightKg.setScale(0, RoundingMode.CEILING)

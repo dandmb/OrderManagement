@@ -37,7 +37,9 @@ class ApiExceptionHandlerTest {
         fun conflict(): String = throw ObjectOptimisticLockingFailureException("Order", 7L)
 
         @GetMapping("/test-errors/items/{id}")
-        fun item(@PathVariable id: Long): String = "item $id"
+        fun item(
+            @PathVariable id: Long,
+        ): String = "item $id"
     }
 
     @Autowired
