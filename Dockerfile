@@ -1,5 +1,5 @@
 # Build: the tests run in CI, the image only packages the application.
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /workspace
 # Wrapper and build scripts first: the Gradle layer stays cached while only the sources change.
 COPY gradlew settings.gradle.kts build.gradle.kts ./
@@ -9,7 +9,7 @@ COPY src src
 RUN ./gradlew --no-daemon bootJar -x test
 
 # Run: JRE only, unprivileged user.
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 RUN addgroup -S app && adduser -S app -G app
 WORKDIR /app
 # Production profile by default; docker compose overrides it with `dev` for the demonstration data.
