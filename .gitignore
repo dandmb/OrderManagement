@@ -16,7 +16,7 @@ out/
 .env
 *.local.yml
 
-# Claude Code : réglages locaux propres au poste (les agents et CLAUDE.md, eux, sont versionnés)
+# Outil IA : réglages locaux propres au poste (les agents et CLAUDE.md, eux, sont versionnés)
 .claude/settings.local.json
 
 # Fichiers de session du compilateur Kotlin

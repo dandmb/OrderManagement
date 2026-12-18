@@ -272,7 +272,7 @@ Questions telles que posées par le PO :
 
 ## Rapport au lead
 
-- Fichier produit : `/Users/bizwa_dan/Documents/carbookr-test-technique/docs/stories/CTT-8-remises-frais-port.md`.
+- Fichier produit : `docs/stories/CTT-8-remises-frais-port.md`.
 - 30 critères d'acceptation (CA1 à CA30), 36 lignes chiffrées dans le tableau récapitulatif (certains CA ont des sous-cas a/b), tous recalculés à la main.
 - Couverts : statuts, seuil 100,00 / 100,01 évalué après remise client (dont VIP 110,00 → 99,00), cumul VIP 200 → 171, port FRANCE 1,000 / 1,001 / 2,000 / 2,001 kg, offert 150,00 / 150,01 sur le brut (dont brut 160 / net 136,80), EUROPE/MONDE au kilo supérieur, remises hors port, demi-centimes (0,505 ; 5,005 ; 4,875), plusieurs lignes.
 - A7b : cas impossible démontré en section 6 ; garde défensive `max(0, …)` plus test d'invariant (CA30), sans cas artificiel.

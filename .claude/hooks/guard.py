@@ -1,6 +1,6 @@
 """PreToolUse guard for the agents of this project.
 
-Claude Code runs it before every Bash command, file read and search. Exit code 2 refuses the action and sends
+The AI coding tool runs it before every Bash command, file read and search. Exit code 2 refuses the action and sends
 the message on stderr back to the agent. Two rules, enforced by the tool rather than by the prompts:
 - only the lead (Dan) writes Git history or the remote: commit, push, merge, rebase, tag, reset... are refused;
 - nobody reads the subject PDF: its text layer hides two rules that must not be implemented.

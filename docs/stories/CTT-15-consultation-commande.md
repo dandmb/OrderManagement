@@ -139,7 +139,7 @@ Questions telles que posées par le PO :
 
 ## Rapport au lead
 
-- Fichier produit : `/Users/bizwa_dan/Documents/carbookr-test-technique/docs/stories/CTT-15-consultation-commande.md`.
+- Fichier produit : `docs/stories/CTT-15-consultation-commande.md`.
 - 10 critères d'acceptation (CA1 à CA10) : 200 identique au POST (ordre des lignes, microseconde), statut client et prix/poids figés, format à 2 décimales aux seuils, 404 `ORDER_NOT_FOUND`, 400 non numérique, 400 pour 0/négatif (proposition), N+1, format `ProblemDetail`, 404 `NOT_FOUND` / 405.
 - 6 questions ouvertes : Q1 (0 ou négatif : 400 recommandé, argumenté), Q2 (hors `BIGINT`), Q3 (noms `orderId` / champ d'erreur), Q4 (contrat sans `cancellationReason`), Q5 (réservation échue lue `PENDING`), Q6 (borne SQL).
 - Aucune règle inventée : les propositions sont signalées et rattachées à une question.
