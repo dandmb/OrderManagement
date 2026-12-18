@@ -19,7 +19,7 @@ et `./gradlew build`. Concentre-toi sur la différence de code de la story indiq
    classes à la racine du module (`StockService`, `CustomerService`), aucune entité ni repository d'un autre
    module utilisé, aucune dépendance de `catalog` / `customer` vers `order`,
    test Spring Modulith `ApplicationModules.verify()` vert.
-5. **Kotlin** : pas de `!!`, `val`, `data class` pour DTO seulement, `when` exhaustif, pas de nombres magiques.
+5. **Kotlin** : pas de `!!`, `val`, jamais de `data class` pour une entité JPA (autorisée pour DTO et objets de valeur immuables), `when` exhaustif, pas de nombres magiques.
 6. **JPA / base** : pas de N+1, `open-in-view=false`, `LAZY`, index alignés sur les requêtes,
    `@Version`, migrations Flyway jamais modifiées, pas de SQL concaténé.
 7. **Concurrence** : stock décrémenté atomiquement, conflit de version → 409, temps via `Clock`.
@@ -28,7 +28,8 @@ et `./gradlew build`. Concentre-toi sur la différence de code de la story indiq
    pas de fuite de stack trace, nommage REST, `Location` à la création.
 10. **Sécurité** : contrôle des droits (quand le JWT existera), aucun secret dans le code, pas de donnée sensible dans les logs.
 11. **Tests** : trace TDD présente, un comportement par test, noms parlants, seuils couverts,
-    tests déterministes, pas d'abus de mocks.
+    tests déterministes, pas d'abus de mocks. Couverture JaCoCo ≥ 90 % des lignes et ≥ 80 % des branches ;
+    signaler toute nouvelle logique non testée, même si le seuil global reste atteint.
 12. **Lisibilité / observabilité** : nommage, fonctions courtes, pas de code mort,
     commentaires du « pourquoi », logs utiles au bon niveau.
 

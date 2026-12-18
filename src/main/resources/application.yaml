@@ -3,13 +3,33 @@ spring:
     name: order-management
   profiles:
     default: dev
+  jackson:
+    mapper:
+      # Strict JSON types: "quantity": "2" is a type error (400), not coerced to 2.
+      allow-coercion-of-scalars: false
+    deserialization:
+      # "quantity": 1.5 is a type error (400), not silently truncated to 1.
+      accept-float-as-int: false
+  flyway:
+    # Schema only; the demonstration data (db/dev) is added by the dev profile.
+    locations: classpath:db/migration
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
 
+orders:
+  expiration:
+    # Job cancelling the expired stock reservations (CTT-17); the delay runs from the end of the previous pass.
+    enabled: true
+    fixed-delay: PT60S
+
+springdoc:
+  # Success bodies are JSON: documented as application/json rather than */*.
+  default-produces-media-type: application/json
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus

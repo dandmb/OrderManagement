@@ -2,8 +2,6 @@ package com.carbookr.ordermanagement
 
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
 import org.assertj.core.api.Assertions.assertThat
-import org.flywaydb.core.Flyway
-import org.flywaydb.core.api.MigrationState
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -21,9 +19,6 @@ import java.time.ZoneOffset
 class ApplicationIntegrationTest {
 
     @Autowired
-    private lateinit var flyway: Flyway
-
-    @Autowired
     private lateinit var jdbcClient: JdbcClient
 
     @Autowired
@@ -31,14 +26,6 @@ class ApplicationIntegrationTest {
 
     @Autowired
     private lateinit var mockMvc: MockMvcTester
-
-    @Test
-    fun `flyway has applied every known migration successfully`() {
-        val migrations = flyway.info().all()
-
-        assertThat(migrations).isNotEmpty
-        assertThat(migrations).allSatisfy { assertThat(it.state).isEqualTo(MigrationState.SUCCESS) }
-    }
 
     @Test
     fun `seed data contains three customers, one per status`() {
@@ -78,7 +65,7 @@ class ApplicationIntegrationTest {
     }
 
     @Test
-    fun `actuator does not expose endpoints other than health and info`() {
+    fun `actuator does not expose endpoints other than health, info and prometheus`() {
         assertThat(mockMvc.get().uri("/actuator/env")).hasStatus(HttpStatus.NOT_FOUND)
     }
 

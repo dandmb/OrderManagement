@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [develop, main]
   pull_request:
 
 permissions:
@@ -27,8 +27,25 @@ jobs:
         with:
           validate-wrappers: true
 
+      - name: Agent guard-rail tests
+        run: python3 .claude/hooks/guard_test.py
+
       - name: Build and test
         run: ./gradlew build
+
+      # The image is built (not published) to catch a broken Dockerfile before a delivery.
+      # Its layers are cached by GitHub: the Gradle dependencies are downloaded again only when the build
+      # scripts change, which avoids Maven Central refusing a full download on every run (HTTP 429).
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          tags: order-management:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - name: Upload test reports
         if: failure()
@@ -36,3 +53,10 @@ jobs:
         with:
           name: test-reports
           path: build/reports/tests
+
+      - name: Upload coverage report
+        if: success() || failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: build/reports/jacoco/test/html

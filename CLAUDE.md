@@ -21,11 +21,14 @@ Flyway, JUnit 5 + AssertJ, Testcontainers, Actuator, springdoc-openapi. CI GitHu
 - Installation (une seule fois) : `cp .env.example .env`
 - Base locale : `docker compose up -d`
 - Build + tests : `./gradlew build` (Docker requis pour Testcontainers)
+- Couverture : `./gradlew build` échoue sous **90 % des lignes** ou **80 % des branches** (JaCoCo, rapport dans `build/reports/jacoco/`). Ne jamais baisser ces seuils sans décision du lead.
 - Lancement : `./gradlew bootRun`
 
 ## Architecture
 Monolithe orienté domaine, vérifié par Spring Modulith. Modules : `order`, `catalog`, `customer`, `shared`
-(paquet racine `com.carbookr.ordermanagement`), avec des sous-paquets `controller/ dto/ entity/ repository/ service/`.
+(paquet racine `com.carbookr.ordermanagement`). Chaque classe est dans le sous-paquet de son rôle : `controller/`,
+`dto/request/`, `dto/response/`, `entity/`, `enums/`, `exception/`, `job/` (tâches planifiées), `repository/`,
+`service/`, `util/` (helpers), `validation/` (validateurs Bean Validation), `pricing/` (calcul des prix, Kotlin pur).
 L'API publique d'un module est à la RACINE de son paquet (ex. `catalog/StockService.kt`,
 `customer/CustomerService.kt`) ; ses sous-paquets sont internes. Un module n'utilise jamais les entités
 ni les repositories d'un autre : il reçoit des DTO. `order` dépend de `catalog` et `customer`, jamais l'inverse.
@@ -39,12 +42,15 @@ Détails dans `docs/decisions.md`.
 - `open-in-view=false`, associations `LAZY`, pas de N+1, index alignés sur les requêtes.
 - Une migration Flyway commitée n'est jamais modifiée : on en ajoute une nouvelle.
 - Pas de dépendance ni d'abstraction non exigée par une story (YAGNI).
+- Kotlin : jamais de `data class` pour une entité JPA ; `data class` pour les DTO et les objets de valeur immuables.
 
 ## Workflow par fonctionnalité
-Ticket Jira `CTT-n` → branche `feature/CTT-n-<sujet>` →
-PO (story) → **validation Dan** → Dev (TDD) → Reviewer → **arbitrage Dan** → Dev (corrections)
-→ Testeur (recette) → **validation Dan** → Dan commite, pousse, ouvre la PR.
-
-Chaque agent termine par une section `## Rapport au lead` (10 lignes max).
-L'agent principal résume chaque intervention dans la conversation et dans `docs/journal-agents.md`,
-et propose à Dan le message de commit en fin d'étape (Conventional Commits, en français).
+Le déroulé complet est packagé dans la skill `/nouvelle-story` (`.claude/skills/nouvelle-story/SKILL.md`).
+Règles qui s'appliquent toujours :
+- Branches `feature/CTT-n-<sujet>` depuis `develop`, PR vers `develop` ; `main` ne reçoit que les livraisons
+  (PR `develop` → `main` + tag `vX.Y.Z`).
+- Dan valide la story, arbitre chaque revue et valide la recette.
+- Seul Dan commite et pousse : c'est imposé par `.claude/settings.json` (permissions `deny`) et par le hook
+  `.claude/hooks/guard.py`, qui refuse aussi toute lecture du PDF du sujet.
+- Chaque agent termine par une section `## Rapport au lead` (10 lignes max) ; l'agent principal tient
+  `docs/journal-agents.md` (parties 1, 2 et 3) et propose le message de commit (Conventional Commits, en français).
