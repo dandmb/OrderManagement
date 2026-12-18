@@ -3,7 +3,7 @@
 Usage: python3 docs/conversation/export_transcripts.py <transcripts folder> <output folder>
 Kept: the lead's messages, the assistants' text answers, and one line per tool call (what was run or written).
 Left out: tool outputs, internal reasoning, automatic context summaries and system reminders.
-Masked: e-mail address, local user name and paths, temporary folders, name of the AI tool and of its vendor.
+Masked: e-mail address, local user name and paths, temporary folders.
 """
 
 import glob
@@ -22,12 +22,6 @@ MASKS = [
     (re.compile(r"/private/tmp/[^\s\"')`]+"), "<dossier temporaire>"),
     (re.compile(r"/tmp/claude[^\s\"')`]*"), "<dossier temporaire>"),
     (re.compile(r"bizwa[_\w]*", re.IGNORECASE), "[utilisateur]"),
-    (re.compile(r"Claude Code"), "l'outil IA"),
-    (re.compile(r"claude\.(ai|com)[^\s\"')]*"), "[lien masqué]"),
-    (re.compile(r"\bClaude\b"), "l'assistant IA"),
-    (re.compile(r"\bAnthropic\b"), "[fournisseur]"),
-    (re.compile(r"claude-(opus|sonnet|haiku|fable)[\w.-]*"), "[modèle]"),
-    (re.compile(r"\b(Opus|Sonnet|Haiku|Fable)( \d[\d.]*)?\b"), "[modèle]"),
     (re.compile(r"Co-Authored-By:[^\n]*"), ""),
 ]
 NOISE = re.compile(

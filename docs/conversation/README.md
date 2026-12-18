@@ -7,8 +7,8 @@ Export intégral des échanges qui ont produit ce projet : les trois sessions de
   (commande lancée, fichier écrit, agent lancé, ticket Jira).
 - **Retiré** : les sorties des outils, le raisonnement interne, les résumés automatiques de contexte ; un message
   recopié lors de la reprise d'une session n'apparaît qu'une fois.
-- **Masqué** : adresse e-mail, nom d'utilisateur et chemins de la machine, dossiers temporaires, nom de l'outil IA et
-  de son fournisseur.
+- **Masqué** : adresse e-mail, nom d'utilisateur et chemins de la machine, dossiers temporaires. Les agents ont
+  été menés avec Claude Code.
 - Les heures sont en UTC. Les décisions et remises en cause sont synthétisées dans
   [`../journal-agents.md`](../journal-agents.md).
 - Régénérer : `python3 docs/conversation/export_transcripts.py <dossier des transcripts> docs/conversation`.

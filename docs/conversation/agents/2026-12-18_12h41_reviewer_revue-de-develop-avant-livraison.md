@@ -118,7 +118,7 @@ Aucune.
 
 ### Importantes
 
-**I1. Le garde-fou ne bloque rien avec Python 3.9.** `.claude/hooks/guard.py:26` utilise `str | None`. J'ai lancé le script avec `/usr/bin/python3`, qui est en 3.9.6 sur ce poste. Il plante avec un `TypeError` et sort avec le code 1. l'outil IA ne refuse l'action que pour le code 2. Donc, si `python3` pointe sur le Python système, rien n'est bloqué et aucun message ne le dit. Le chemin d'échec est donc silencieux et ouvert.
+**I1. Le garde-fou ne bloque rien avec Python 3.9.** `.claude/hooks/guard.py:26` utilise `str | None`. J'ai lancé le script avec `/usr/bin/python3`, qui est en 3.9.6 sur ce poste. Il plante avec un `TypeError` et sort avec le code 1. Claude Code ne refuse l'action que pour le code 2. Donc, si `python3` pointe sur le Python système, rien n'est bloqué et aucun message ne le dit. Le chemin d'échec est donc silencieux et ouvert.
 - Correction : ajouter `from __future__ import annotations`, ou retirer l'annotation.
 - Correction : mettre un `try/except` autour de `main()` qui sort avec le code 2 sur toute erreur interne, pour échouer fermé.
 - Correction : ajouter un test qui exécute le script avec la version minimale visée.
