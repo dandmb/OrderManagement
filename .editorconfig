@@ -1,0 +1,24 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{kt,kts}]
+indent_style = space
+indent_size = 4
+max_line_length = 140
+ktlint_code_style = ktlint_official
+# Short signatures stay on one line: wrap only when the line is too long (ktlint_official forces it from 2 parameters).
+ktlint_function_signature_rule_force_multiline_when_parameter_count_greater_or_equal_than = unset
+ktlint_class_signature_rule_force_multiline_when_parameter_count_greater_or_equal_than = unset
+# An expression body starts on the signature line (`fun from(order: Order) = OrderResponse(`), as everywhere in the code.
+ktlint_function_signature_body_expression_wrapping = default
+# A blank line after `companion object {` or a class header is used to separate sections.
+ktlint_standard_no-empty-first-line-in-class-body = disabled
+# `val x = listOf(` and `assertThat(x).isEqualTo(` open a multiline call on the same line.
+ktlint_standard_multiline-expression-wrapping = disabled
+# A wrapped call chain keeps its first calls on the receiver line (`assertThat(x).hasSize(1)` then `.first()`).
+ktlint_standard_chain-method-continuation = disabled

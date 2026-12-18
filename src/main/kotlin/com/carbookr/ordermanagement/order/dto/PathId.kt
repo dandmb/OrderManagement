@@ -4,7 +4,7 @@ import com.carbookr.ordermanagement.shared.ValidationException
 import com.carbookr.ordermanagement.shared.ValidationMessages
 
 /*
- * Strict reading of an id of the URL (`/orders/{id}`, `/customers/{id}/orders`, C14): only plain decimal integers.
+ * Strict reading of an id of the URL (`/orders/{id}`, `/customers/{id}/orders`): only plain decimal integers.
  * Spring's own conversion to `Long` would also accept hexadecimal (`0x1`, `#1`) and surrounding spaces.
  */
 

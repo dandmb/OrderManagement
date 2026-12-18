@@ -88,7 +88,7 @@ class OrderTest {
         )
     }
 
-    // --- Confirmation (C15, C15b) -----------------------------------------------------------------------------------
+    // --- Confirmation -----------------------------------------------------------------------------------------------
 
     /** A saved order: refusals name the order id, assigned by the database. */
     private fun saved(order: Order, id: Long = 7): Order {
@@ -116,11 +116,11 @@ class OrderTest {
 
     @ParameterizedTest(name = "created {0}, confirmed {1}")
     @CsvSource(
-        // Exactly 15 minutes: refused (K2).
+        // Exactly 15 minutes: refused, the deadline itself is too late.
         "2026-12-15T10:00:00Z,           2026-12-15T10:15:00Z,              2026-12-15T10:15:00Z",
         "2026-12-15T10:00:00Z,           2026-12-15T10:15:00.000001Z,       2026-12-15T10:15:00Z",
         "2026-12-15T10:00:00Z,           2026-12-15T10:20:00Z,              2026-12-15T10:15:00Z",
-        // Q10: judged on the stored deadline (10:15:00.123456), not on the nanoseconds of the creation instant.
+        // Judged on the stored deadline (10:15:00.123456), not on the nanoseconds of the creation instant.
         "2026-12-15T10:00:00.123456789Z, 2026-12-15T10:15:00.123456500Z, 2026-12-15T10:15:00.123456Z",
     )
     fun `a pending order confirmed at or after its deadline is refused as expired and left unchanged`(
@@ -153,7 +153,7 @@ class OrderTest {
         assertThat(order.reservationExpiresAt).isNull()
     }
 
-    /** Cancelled as expired by the job (CTT-17): deadline cleared (C16b). */
+    /** Cancelled as expired by the job (CTT-17): deadline cleared. */
     private fun cancelledAsExpired(order: Order): Order {
         order.expire(order.createdAt + Order.RESERVATION_DURATION)
         return order
@@ -182,17 +182,17 @@ class OrderTest {
             .hasMessage("Order 7 is CANCELLED: only a PENDING order can be confirmed.")
     }
 
-    // --- Cancellation (C16, C16b) -----------------------------------------------------------------------------------
+    // --- Cancellation -----------------------------------------------------------------------------------------------
 
     @ParameterizedTest(name = "created {0}, confirmed: {1}, cancelled {2}")
     @CsvSource(
         "2026-12-15T10:00:00Z,           false, 2026-12-15T10:05:00Z",
-        // L4: reservation expired but not processed by the job, the window is still open.
+        // Reservation expired but not processed by the job, the window is still open.
         "2026-12-15T10:00:00Z,           false, 2026-12-15T10:20:00Z",
         "2026-12-15T10:00:00Z,           false, 2026-12-16T09:59:59.999999Z",
         "2026-12-15T10:00:00Z,           true,  2026-12-15T10:30:00Z",
         "2026-12-15T10:00:00Z,           true,  2026-12-16T09:59:59.999999999Z",
-        // L2: judged on the stored creation instant (10:00:00.123456), not on its nanoseconds.
+        // Judged on the stored creation instant (10:00:00.123456), not on its nanoseconds.
         "2026-12-15T10:00:00.123456789Z, false, 2026-12-16T10:00:00.123455999Z",
     )
     fun `a pending or confirmed order cancelled within 24 hours is cancelled by its customer and loses its deadline`(
@@ -212,7 +212,7 @@ class OrderTest {
 
     @ParameterizedTest(name = "created {0}, confirmed: {1}, cancelled {2}")
     @CsvSource(
-        // Exactly 24 hours: refused (A10).
+        // Exactly 24 hours: refused, the window excludes its end.
         "2026-12-15T10:00:00Z,           false, 2026-12-16T10:00:00Z,           2026-12-16T10:00:00Z",
         "2026-12-15T10:00:00Z,           true,  2026-12-16T10:00:00Z,           2026-12-16T10:00:00Z",
         "2026-12-15T10:00:00Z,           false, 2026-12-16T10:00:00.000001Z,    2026-12-16T10:00:00Z",
@@ -262,11 +262,11 @@ class OrderTest {
         assertThat(order.reservationExpiresAt).isNull()
     }
 
-    // --- Expiration by the job (C17-J4, C16b) -----------------------------------------------------------------------
+    // --- Expiration by the job --------------------------------------------------------------------------------------
 
     @ParameterizedTest(name = "created {0}, expired {1}")
     @CsvSource(
-        // Exactly 15 minutes: expired (K2).
+        // Exactly 15 minutes: expired, the deadline is included.
         "2026-12-15T10:00:00Z,           2026-12-15T10:15:00Z",
         "2026-12-15T10:00:00Z,           2026-12-15T10:20:00Z",
         // Judged on the stored deadline (10:15:00.123456), not on the nanoseconds of the creation instant.

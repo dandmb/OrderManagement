@@ -65,7 +65,7 @@ class ApplicationIntegrationTest {
     }
 
     @Test
-    fun `actuator does not expose endpoints other than health and info`() {
+    fun `actuator does not expose endpoints other than health, info and prometheus`() {
         assertThat(mockMvc.get().uri("/actuator/env")).hasStatus(HttpStatus.NOT_FOUND)
     }
 

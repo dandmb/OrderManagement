@@ -33,7 +33,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult
 import java.net.URI
 import java.time.Instant
 
-/** `POST /orders/{id}/confirm` (CTT-10, C15): criteria CA1 to CA12 of the story. */
+/** `POST /orders/{id}/confirm` (CTT-10): criteria CA1 to CA12 of the story. */
 @SpringBootTest(
     properties = [
         "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.carbookr.ordermanagement.support.SqlStatementRecorder",
@@ -134,7 +134,7 @@ class ConfirmOrderApiTest {
         assertThat(data.stockOf(product)).isEqualTo(9)
     }
 
-    // --- Expired reservation: refused, nothing written (C15b) ----------------------------------------------------
+    // --- Expired reservation: refused, nothing written -----------------------------------------------------------
 
     @ParameterizedTest(name = "confirmed at {0}")
     @ValueSource(strings = ["2026-12-15T10:15:00Z", "2026-12-15T10:15:00.000001Z"])
@@ -194,7 +194,7 @@ class ConfirmOrderApiTest {
         val orderId = mockMvc.createOrder(customer, product to 2)
         data.cancelOrderAndReleaseStock(orderId, "RESERVATION_EXPIRED")
         val before = getOrder(orderId).body()
-        // C16b: a cancelled order has no deadline any more, the message derives it from the creation.
+        // A cancelled order has no deadline any more, the message derives it from the creation.
         assertThat(before).contains("\"reservationExpiresAt\":null")
         at("2026-12-15T10:30:00Z")
 
@@ -207,7 +207,7 @@ class ConfirmOrderApiTest {
         assertThat(getOrder(orderId).body()).isEqualTo(before)
     }
 
-    // --- Status that cannot be confirmed (K4) --------------------------------------------------------------------
+    // --- Status that cannot be confirmed -------------------------------------------------------------------------
 
     @ParameterizedTest(name = "confirmed again at {0}")
     @ValueSource(strings = ["2026-12-15T10:06:00Z", "2026-12-15T10:30:00Z"])
@@ -232,7 +232,7 @@ class ConfirmOrderApiTest {
 
     // CA8 (confirming an order cancelled by its customer) is covered by CA7 of CancelOrderApiTest (CTT-11).
 
-    // --- URL errors (C13) ----------------------------------------------------------------------------------------
+    // --- URL errors ----------------------------------------------------------------------------------------------
 
     @ParameterizedTest(name = "/orders/{0}/confirm")
     @CsvSource(
@@ -257,7 +257,7 @@ class ConfirmOrderApiTest {
         assertThat(data.stockOf(product)).isEqualTo(9)
     }
 
-    // Spring would convert these notations to a Long (decimal, hexadecimal, trimmed): read strictly as in C14 instead.
+    // Spring would convert these notations to a Long (decimal, hexadecimal, trimmed): read strictly instead.
     @ParameterizedTest(name = "/orders/{0}<order id in base {1}>/confirm")
     @CsvSource("0x, 16", "%23, 16", "%20, 10")
     fun `an order id in hexadecimal or with a space is a 400 must be an integer, the order being unchanged`(prefix: String, radix: Int) {
@@ -308,7 +308,7 @@ class ConfirmOrderApiTest {
     }
 
     @Test
-    fun `Q14 a body or a content type sent with the confirmation is ignored`() {
+    fun `a body or a content type sent with the confirmation is ignored`() {
         val customer = data.createCustomer("STANDARD")
         val product = data.createProduct("10.00", "0.100", stock = 10)
         val orderId = mockMvc.createOrder(customer, product to 1)
@@ -320,7 +320,7 @@ class ConfirmOrderApiTest {
         assertThat(result.json("$.status")).isEqualTo("CONFIRMED")
     }
 
-    // --- Contract C10 extended on every route (K5) ---------------------------------------------------------------
+    // --- Same response contract on every route -------------------------------------------------------------------
 
     @Test
     fun `CA12 every route returns the same extended contract, nullable fields always present`() {
@@ -373,7 +373,7 @@ class ConfirmOrderApiTest {
 
         assertThat(twentyLinesResult).hasStatus(HttpStatus.OK)
         assertThat(twentyLinesResult).bodyJson().extractingPath("$.lines").asArray().hasSize(20)
-        // One locking SELECT of the order alone, one SELECT of its lines, one UPDATE of the order (CTT-18, C19-V1).
+        // One locking SELECT of the order alone, one SELECT of its lines, one UPDATE of the order (CTT-18).
         assertThat(oneLineStatements).hasSize(3)
         assertThat(twentyLinesStatements).hasSameSizeAs(oneLineStatements)
     }

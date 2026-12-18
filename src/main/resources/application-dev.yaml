@@ -5,7 +5,7 @@ spring:
     username: ${POSTGRES_USER:order_management}
     password: ${POSTGRES_PASSWORD:order_management}
   flyway:
-    # Demonstration customers and products (V2), never applied in prod.
+    # Demonstration customers and products (`db/dev/V2__seed_customers_and_products.sql`), never applied in prod.
     locations: classpath:db/migration,classpath:db/dev
 
 logging:

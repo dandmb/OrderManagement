@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.Arguments.arguments
 import org.junit.jupiter.params.provider.MethodSource
 import java.math.BigDecimal
 
-// BigDecimal.equals compares value AND scale, and so does PriceBreakdown.equals: 2 decimals are enforced (A7c).
+// BigDecimal.equals compares value AND scale, and so does PriceBreakdown.equals: 2 decimals are enforced.
 class OrderPricingTest {
 
     @ParameterizedTest(name = "CA{0}: {1} {2} -> total {9}")
@@ -91,8 +91,16 @@ class OrderPricingTest {
             arguments("27", STANDARD, FRANCE, single("100.10", "1.000"), "100.10", "0.00", "100.10", "5.01", "0.00", "95.09"),
             // CA28: summing unit weights only (1.100 kg) would give a 2.00 fee; 2 x 0.400 + 3 x 0.700 = 2.900 kg gives 4.00.
             arguments(
-                "28", PREMIUM, FRANCE, listOf(line(2, "30.00", "0.400"), line(3, "12.50", "0.700")),
-                "97.50", "4.88", "92.62", "0.00", "4.00", "96.62",
+                "28",
+                PREMIUM,
+                FRANCE,
+                listOf(line(2, "30.00", "0.400"), line(3, "12.50", "0.700")),
+                "97.50",
+                "4.88",
+                "92.62",
+                "0.00",
+                "4.00",
+                "96.62",
             ),
             // CA29: a single 0.400 kg unit would ship for free; 3 units weigh 1.200 kg.
             arguments("29", STANDARD, FRANCE, listOf(line(3, "20.00", "0.400")), "60.00", "0.00", "60.00", "0.00", "2.00", "62.00"),

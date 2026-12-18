@@ -1,6 +1,6 @@
 package com.carbookr.ordermanagement.order.dto
 
-/** One page of orders (C14): `page` and `size` echo the request, even when the page is empty. */
+/** One page of orders: `page` and `size` echo the request, even when the page is empty. */
 data class OrderPageResponse(
     val content: List<OrderResponse>,
     val page: Int,

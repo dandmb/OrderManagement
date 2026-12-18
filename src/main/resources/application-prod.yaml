@@ -1,5 +1,5 @@
 server:
-  # Behind a reverse proxy: X-Forwarded-* headers give the absolute `Location` URL (C10, C12).
+  # Behind a reverse proxy: X-Forwarded-* headers give the absolute `Location` URL.
   forward-headers-strategy: framework
 
 spring:

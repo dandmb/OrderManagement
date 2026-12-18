@@ -1,0 +1,13 @@
+# Only the wrapper, the build scripts and src/ are needed to build the image.
+.git
+.github
+.gradle
+.idea
+.vscode
+.claude
+build
+out
+docs
+*.md
+.env
+*.pdf

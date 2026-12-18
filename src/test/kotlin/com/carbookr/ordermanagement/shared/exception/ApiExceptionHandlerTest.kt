@@ -2,6 +2,7 @@ package com.carbookr.ordermanagement.shared.exception
 
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
 import com.carbookr.ordermanagement.support.assertProblem
+import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -36,11 +37,18 @@ class ApiExceptionHandlerTest {
         fun conflict(): String = throw ObjectOptimisticLockingFailureException("Order", 7L)
 
         @GetMapping("/test-errors/items/{id}")
-        fun item(@PathVariable id: Long): String = "item $id"
+        fun item(
+            @PathVariable id: Long,
+        ): String = "item $id"
     }
 
     @Autowired
     private lateinit var mockMvc: MockMvcTester
+
+    @Autowired
+    private lateinit var meterRegistry: MeterRegistry
+
+    private fun concurrentModifications(): Double = meterRegistry.get("orders.concurrent.modifications").counter().count()
 
     @Test
     fun `an unsupported method is a 405 problem with a code`() {
@@ -69,12 +77,15 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
-    fun `a version conflict is a 409 CONCURRENT_MODIFICATION asking to reload, logged as a warning`(output: CapturedOutput) {
+    fun `a version conflict is a 409 CONCURRENT_MODIFICATION asking to reload, logged as a warning and counted`(output: CapturedOutput) {
+        val before = concurrentModifications()
+
         val result = mockMvc.get().uri("/test-errors/conflict").exchange()
 
         assertProblem(result, HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION")
         assertThat(result).bodyJson().extractingPath("$.detail")
             .isEqualTo("The order was modified by another request at the same time: reload it and try again.")
         assertThat(output.out).contains("WARN").contains("Concurrent modification")
+        assertThat(concurrentModifications()).isEqualTo(before + 1)
     }
 }

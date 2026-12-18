@@ -3,6 +3,8 @@ package com.carbookr.ordermanagement.shared.exception
 import com.carbookr.ordermanagement.shared.BusinessException
 import com.carbookr.ordermanagement.shared.ValidationException
 import com.carbookr.ordermanagement.shared.ValidationMessages
+import io.micrometer.core.instrument.Counter
+import io.micrometer.core.instrument.MeterRegistry
 import org.springframework.beans.TypeMismatchException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -19,9 +21,13 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.exc.MismatchedInputException
 
-/** Renders errors as `ProblemDetail` with a `code` property, without any technical detail (C11). */
+/** Renders errors as `ProblemDetail` with a `code` property, without any technical detail. */
 @RestControllerAdvice
-class ApiExceptionHandler : ResponseEntityExceptionHandler() {
+class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptionHandler() {
+
+    private val concurrentModifications: Counter = Counter.builder("orders.concurrent.modifications")
+        .description("Version conflicts answered with a 409 CONCURRENT_MODIFICATION")
+        .register(meterRegistry)
 
     /** One invalid field of the request, rendered as `{"field": ..., "message": ...}`. */
     data class InvalidField(val field: String, val message: String)
@@ -32,12 +38,13 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         problem(BUSINESS_STATUSES.getValue(exception.code), exception.code, exception.message, exception.properties)
 
     /**
-     * `@Version` conflict (A13, C18). Safety net: confirmation, cancellation and the expiry job lock the order (C20),
+     * `@Version` conflict. Safety net: confirmation, cancellation and the expiry job lock the order,
      * so no known path produces this conflict. Says "the order": Order is the only versioned entity.
      */
     @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
     fun handleOptimisticLockingFailure(exception: ObjectOptimisticLockingFailureException): ResponseEntity<Any> {
         logger.warn("Concurrent modification of ${exception.persistentClassName} ${exception.identifier}")
+        concurrentModifications.increment()
         return problem(
             HttpStatus.CONFLICT,
             "CONCURRENT_MODIFICATION",
@@ -53,21 +60,20 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     ): ResponseEntity<Any> =
         validationError(ex.bindingResult.fieldErrors.map { InvalidField(it.field, it.defaultMessage ?: ValidationMessages.IS_INVALID) })
 
-    /** Inputs checked by a controller itself, e.g. the `id` of the URL or the page parameters (C14). */
+    /** Inputs checked by a controller itself, e.g. the `id` of the URL or the page parameters. */
     @ExceptionHandler(ValidationException::class)
     fun handleValidationException(ex: ValidationException): ResponseEntity<Any> =
         validationError(ex.errors.map { (field, message) -> InvalidField(field, message) })
 
-    /** Safety net: URL parameter that Spring cannot convert. The ids of the URL are read as text, then by `parsePathId` (C14). */
+    /** Safety net: URL parameter that Spring cannot convert. The ids of the URL are read as text, then by `parsePathId`. */
     override fun handleTypeMismatch(
         ex: TypeMismatchException,
         headers: HttpHeaders,
         status: HttpStatusCode,
         request: WebRequest,
-    ): ResponseEntity<Any> =
-        validationError(listOf(InvalidField(ex.propertyName ?: "value", invalidValueMessage(ex.requiredType))))
+    ): ResponseEntity<Any> = validationError(listOf(InvalidField(ex.propertyName ?: "value", invalidValueMessage(ex.requiredType))))
 
-    /** Unexpected error: logged with its stack trace, answered without any technical detail (C12). */
+    /** Unexpected error: logged with its stack trace, answered without any technical detail. */
     @ExceptionHandler(Exception::class)
     fun handleUnexpectedException(exception: Exception): ResponseEntity<Any> {
         logger.error("Unexpected error", exception)
@@ -75,7 +81,7 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     }
 
     /**
-     * Every other Spring MVC error (405, 415, argument type mismatch...) gets a `code` too (C12):
+     * Every other Spring MVC error (405, 415, argument type mismatch...) gets a `code` too:
      * VALIDATION_ERROR for a 400, otherwise the name of the HTTP status (e.g. METHOD_NOT_ALLOWED).
      */
     override fun createResponseEntity(
@@ -90,12 +96,11 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         return super.createResponseEntity(body, headers, statusCode, request)
     }
 
-    private fun codeOf(statusCode: HttpStatusCode): String =
-        if (statusCode.value() == HttpStatus.BAD_REQUEST.value()) {
-            "VALIDATION_ERROR"
-        } else {
-            HttpStatus.resolve(statusCode.value())?.name ?: "HTTP_${statusCode.value()}"
-        }
+    private fun codeOf(statusCode: HttpStatusCode): String = if (statusCode.value() == HttpStatus.BAD_REQUEST.value()) {
+        "VALIDATION_ERROR"
+    } else {
+        HttpStatus.resolve(statusCode.value())?.name ?: "HTTP_${statusCode.value()}"
+    }
 
     /** Malformed JSON or a value of the wrong type: the field is located from the parsing path, never echoed raw. */
     override fun handleHttpMessageNotReadable(
@@ -114,7 +119,10 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     }
 
     /** 400 listing the invalid fields, sorted so that the response does not depend on the validation order. */
-    private fun validationError(errors: List<InvalidField>, fallbackDetail: String = ValidationMessages.INVALID_REQUEST): ResponseEntity<Any> {
+    private fun validationError(
+        errors: List<InvalidField>,
+        fallbackDetail: String = ValidationMessages.INVALID_REQUEST,
+    ): ResponseEntity<Any> {
         val sorted = errors.sortedWith(compareBy(InvalidField::field, InvalidField::message))
         val detail = if (sorted.isEmpty()) {
             fallbackDetail
@@ -136,10 +144,9 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         return ResponseEntity.status(status).body(problem)
     }
 
-    private fun fieldPath(path: List<JacksonException.Reference>): String =
-        path.joinToString("") { reference ->
-            reference.propertyName?.let { ".$it" } ?: "[${reference.index}]"
-        }.removePrefix(".")
+    private fun fieldPath(path: List<JacksonException.Reference>): String = path.joinToString("") { reference ->
+        reference.propertyName?.let { ".$it" } ?: "[${reference.index}]"
+    }.removePrefix(".")
 
     private fun invalidValueMessage(targetType: Class<*>?): String = when {
         targetType?.isEnum == true -> "must be one of ${targetType.enumConstants.joinToString(", ", "[", "]")}"

@@ -11,9 +11,9 @@ import java.math.BigDecimal
 import java.time.Instant
 
 /**
- * Order as returned by the API (C10, extended by C15-K5). Amounts keep their scale: 2 decimals, weights 3 decimals.
- * [reservationExpiresAt] is null once confirmed, [cancellationReason] null unless cancelled: both are always
- * serialized, with a null value (Q13).
+ * Order as returned by the API. Amounts keep their scale: 2 decimals, weights 3 decimals.
+ * [reservationExpiresAt] is null once confirmed or cancelled, [cancellationReason] null unless cancelled: both are
+ * always serialized, with a null value, so that clients see a stable set of fields.
  */
 data class OrderResponse(
     val id: Long,
@@ -41,10 +41,7 @@ data class OrderResponse(
     }
 }
 
-data class CustomerResponse(
-    val id: Long,
-    val status: CustomerStatus,
-)
+data class CustomerResponse(val id: Long, val status: CustomerStatus)
 
 data class OrderLineResponse(
     val productId: Long,
@@ -54,8 +51,7 @@ data class OrderLineResponse(
     val lineAmount: BigDecimal,
 ) {
     companion object {
-        fun from(line: OrderLine) =
-            OrderLineResponse(line.productId, line.quantity, line.unitPrice, line.unitWeightKg, line.lineAmount)
+        fun from(line: OrderLine) = OrderLineResponse(line.productId, line.quantity, line.unitPrice, line.unitWeightKg, line.lineAmount)
     }
 }
 

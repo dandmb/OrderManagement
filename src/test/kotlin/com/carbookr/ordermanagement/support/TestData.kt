@@ -4,7 +4,8 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import java.math.BigDecimal
 
 /**
- * Fixtures written directly in the database (C9: tests create their own customers and products).
+ * Fixtures written directly in the database: tests create their own customers and products, independent of the
+ * demonstration data.
  * [deleteCreated] removes them, with their orders, so that the seed data stays untouched for other tests.
  */
 class TestData(private val jdbc: JdbcClient) {
@@ -19,19 +20,18 @@ class TestData(private val jdbc: JdbcClient) {
             .single()
             .also { customerIds += it }
 
-    fun createProduct(unitPrice: String, unitWeightKg: String, stock: Int): Long =
-        jdbc.sql(
-            """
+    fun createProduct(unitPrice: String, unitWeightKg: String, stock: Int): Long = jdbc.sql(
+        """
             INSERT INTO product (name, unit_price, unit_weight_kg, stock_quantity)
             VALUES ('Test product', :price, :weight, :stock) RETURNING id
             """,
-        )
-            .param("price", BigDecimal(unitPrice))
-            .param("weight", BigDecimal(unitWeightKg))
-            .param("stock", stock)
-            .query(Long::class.java)
-            .single()
-            .also { productIds += it }
+    )
+        .param("price", BigDecimal(unitPrice))
+        .param("weight", BigDecimal(unitWeightKg))
+        .param("stock", stock)
+        .query(Long::class.java)
+        .single()
+        .also { productIds += it }
 
     fun stockOf(productId: Long): Int =
         jdbc.sql("SELECT stock_quantity FROM product WHERE id = :id").param("id", productId).query(Int::class.java).single()
@@ -58,8 +58,9 @@ class TestData(private val jdbc: JdbcClient) {
         jdbc.sql("SELECT * FROM order_line WHERE order_id = :id ORDER BY product_id").param("id", orderId).query().listOfRows()
 
     /**
-     * Cancels an order directly in the database, clearing its deadline (C16b), and gives its stock back, as the expiry
-     * job (CTT-17) will: this transition is not exposed by the API yet.
+     * Cancels an order directly in the database with [reason], as the expiry job or the cancellation do: status
+     * CANCELLED, deadline cleared, stock given back. Shortcut to reach a cancelled state without moving the clock nor
+     * calling the API, e.g. inside a transaction that already holds the order's lock.
      */
     fun cancelOrderAndReleaseStock(orderId: Long, reason: String) {
         jdbc.sql(

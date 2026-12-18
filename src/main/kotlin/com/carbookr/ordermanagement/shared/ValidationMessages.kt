@@ -1,6 +1,6 @@
 package com.carbookr.ordermanagement.shared
 
-/** Validation messages of the API, kept in English whatever the locale (C11); `const` so that annotations can use them. */
+/** Validation messages of the API, kept in English whatever the locale; `const` so that annotations can use them. */
 object ValidationMessages {
     /** Prefix of the `detail` of a 400 `VALIDATION_ERROR`. */
     const val INVALID_REQUEST = "Invalid request"
@@ -29,6 +29,6 @@ object ValidationMessages {
     /** Order without any line. */
     const val AT_LEAST_ONE_LINE = "must contain at least one line"
 
-    /** Same product on two lines of an order (A11); the duplicates may be appended. */
+    /** Same product on two lines of an order; the duplicates may be appended. */
     const val DUPLICATE_PRODUCT_ID = "must not contain the same productId twice"
 }

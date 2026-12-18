@@ -61,9 +61,8 @@ class PriceBreakdownInvariantTest {
         )
 
         @JvmStatic
-        fun combinations(): List<Arguments> =
-            CustomerStatus.entries.flatMap { status ->
-                ShippingZone.entries.flatMap { zone -> lines.map { line -> arguments(status, zone, line) } }
-            }
+        fun combinations(): List<Arguments> = CustomerStatus.entries.flatMap { status ->
+            ShippingZone.entries.flatMap { zone -> lines.map { line -> arguments(status, zone, line) } }
+        }
     }
 }

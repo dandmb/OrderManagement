@@ -72,8 +72,7 @@ class CustomerOrdersApiTest {
     private fun listOrders(customerId: Any, query: String = ""): MvcTestResult =
         mockMvc.get().uri("/customers/$customerId/orders$query").exchange()
 
-    private fun MvcTestResult.contentIds(): List<Long> =
-        JsonPath.read<List<Number>>(body(), "$.content[*].id").map { it.toLong() }
+    private fun MvcTestResult.contentIds(): List<Long> = JsonPath.read<List<Number>>(body(), "$.content[*].id").map { it.toLong() }
 
     private fun MvcTestResult.contentTotals(): List<String> =
         JsonPath.read<List<Number>>(body(), "$.content[*].amount.total").map { it.toString() }
@@ -324,7 +323,7 @@ class CustomerOrdersApiTest {
             "size=101              | size | must be between 1 and 100",
             "size=abc              | size | must be an integer",
             "size=2147483648       | size | must be an integer",
-            // A repeated parameter is ambiguous (C14).
+            // A repeated parameter is ambiguous.
             "size=1&size=2         | size | must be an integer",
             "page=0&page=1         | page | must be an integer",
             // Only plain decimal integers are accepted: no hexadecimal, no surrounding spaces.
@@ -341,7 +340,9 @@ class CustomerOrdersApiTest {
     ) {
         val customer = data.createCustomer("STANDARD")
 
-        val result = mockMvc.get().uri(URI.create("/customers/$customer/orders?$query")).header(HttpHeaders.ACCEPT_LANGUAGE, "fr-FR").exchange()
+        val result = mockMvc.get().uri(
+            URI.create("/customers/$customer/orders?$query"),
+        ).header(HttpHeaders.ACCEPT_LANGUAGE, "fr-FR").exchange()
 
         assertProblem(result, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR")
         assertThat(result.errors()).containsExactly(field to message)
@@ -423,9 +424,7 @@ class CustomerOrdersApiTest {
     // --- Performance (no N+1, pagination in the database) --------------------------------------------------------
 
     @Test
-    fun `listing runs the same small number of SQL statements whatever the page size and the number of lines`(
-        output: CapturedOutput,
-    ) {
+    fun `listing runs the same small number of SQL statements whatever the page size and the number of lines`(output: CapturedOutput) {
         val p1 = data.createProduct("10.00", "0.100", stock = 100)
         val p2 = data.createProduct("10.00", "0.100", stock = 100)
         val p3 = data.createProduct("10.00", "0.100", stock = 100)

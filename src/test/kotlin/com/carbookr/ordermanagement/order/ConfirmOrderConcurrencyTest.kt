@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Concurrent confirmations: CA14 of CTT-10 and CA1, CA2 of CTT-18 (C18, C19), which replace CA13 and K7.
+ * Concurrent confirmations: CA14 of CTT-10 and CA1, CA2 of CTT-18, which replace CA13 of CTT-10.
  * Interleavings are forced by an enclosing transaction holding the order's lock while the API runs on another
  * thread; every wait is bounded, so an interlock fails the test instead of hanging it.
  */
@@ -123,7 +123,7 @@ class ConfirmOrderConcurrencyTest {
         Response(response.status, response.contentAsString)
     }
 
-    /** Observation wait of the test (not an application delay, C19-V2): the confirmation must not have ended. */
+    /** Observation wait of the test (not an application delay): the confirmation must not have ended. */
     private fun assertBlocked(confirmation: Future<Response>) {
         assertThatThrownBy { confirmation.get(OBSERVATION_MILLIS, TimeUnit.MILLISECONDS) }
             .isInstanceOf(TimeoutException::class.java)

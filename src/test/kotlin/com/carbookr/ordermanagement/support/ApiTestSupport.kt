@@ -43,7 +43,7 @@ fun MvcTestResult.orderId(): Long = JsonPath.read<Number>(body(), "$.id").toLong
 
 fun MvcTestResult.json(path: String): Any? = JsonPath.read(body(), path)
 
-/** An error response: `ProblemDetail` with [status] and [code], no `Location`, and no technical detail (C11, C12). */
+/** An error response: `ProblemDetail` with [status] and [code], no `Location`, and no technical detail. */
 fun assertProblem(result: MvcTestResult, status: HttpStatus, code: String) {
     assertThat(result).hasStatus(status)
     assertThat(result).hasContentType(MediaType.APPLICATION_PROBLEM_JSON)

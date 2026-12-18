@@ -11,6 +11,7 @@ import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
 import com.carbookr.ordermanagement.support.createOrder
 import com.jayway.jsonpath.JsonPath
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
@@ -37,8 +38,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * The expiry job against itself and against the API (C17-J5b, J6): CA7 of CTT-17, CA3 and CA4 of CTT-18 (C19),
- * which replace CA8, and CA4 of CTT-19 (C20), which replaces CA9. Interleavings are forced by an enclosing
+ * The expiry job against itself and against the API: CA7 of CTT-17, CA3 and CA4 of CTT-18,
+ * which replace CA8, and CA4 of CTT-19, which replaces CA9. Interleavings are forced by an enclosing
  * transaction holding the order's lock while the other side runs on another thread.
  * Every wait is bounded: an interlock would fail the test instead of hanging it.
  */
@@ -79,7 +80,7 @@ class ReservationExpiryConcurrencyTest {
     fun setUp() {
         data = TestData(jdbc)
         clock.setTo(MutableClockConfiguration.DEFAULT_INSTANT)
-        job = ReservationExpiryJob(orderRepository, stockService, transactionTemplate, clock)
+        job = ReservationExpiryJob(orderRepository, stockService, transactionTemplate, clock, SimpleMeterRegistry())
     }
 
     @AfterEach
@@ -109,7 +110,12 @@ class ReservationExpiryConcurrencyTest {
         at("2026-12-15T10:30:00Z")
         val start = CountDownLatch(1)
 
-        val passes = (1..2).map { executor.submit { start.await(); job.expireReservations() } }
+        val passes = (1..2).map {
+            executor.submit {
+                start.await()
+                job.expireReservations()
+            }
+        }
         start.countDown()
         passes.forEach { it.get(30, TimeUnit.SECONDS) }
 
@@ -131,7 +137,7 @@ class ReservationExpiryConcurrencyTest {
     private fun confirmOnAnotherThread(orderId: Long): Future<MockHttpServletResponse> =
         executor.submit<MockHttpServletResponse> { mockMvc.perform(post("/orders/$orderId/confirm")).andReturn().response }
 
-    /** Observation wait of the test (not an application delay, C19-V2): the confirmation must not have ended. */
+    /** Observation wait of the test (not an application delay): the confirmation must not have ended. */
     private fun assertBlocked(confirmation: Future<*>) {
         assertThatThrownBy { confirmation.get(500, TimeUnit.MILLISECONDS) }.isInstanceOf(TimeoutException::class.java)
     }
@@ -230,7 +236,7 @@ class ReservationExpiryConcurrencyTest {
     }
 
     /**
-     * Burst (C20-W2): a pass and cancellations of 20 orders sharing two products, at the same time. Each order ends in
+     * Burst: a pass and cancellations of 20 orders sharing two products, at the same time. Each order ends in
      * one of the two cancelled states; a cancellation either wins (200) or reads the pass's state (409
      * INVALID_ORDER_STATUS), never a version conflict nor a 500; the stock is given back once; no interlock.
      */
@@ -246,7 +252,10 @@ class ReservationExpiryConcurrencyTest {
         at("2026-12-15T10:20:00Z")
         val start = CountDownLatch(1)
 
-        val pass = executor.submit { start.await(); job.expireReservations() }
+        val pass = executor.submit {
+            start.await()
+            job.expireReservations()
+        }
         val cancellations = executor.submit<List<MockHttpServletResponse>> {
             start.await()
             orders.map { mockMvc.perform(post("/orders/$it/cancel")).andReturn().response }

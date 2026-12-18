@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * Simultaneous creations on the last units (C8): every request waits on a common start latch,
+ * Simultaneous creations on the last units: every request waits on a common start latch,
  * then all run at once on their own thread and their own transaction, against PostgreSQL.
  */
 @SpringBootTest
