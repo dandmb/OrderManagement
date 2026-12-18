@@ -129,7 +129,7 @@ correspondance code → statut HTTP.
   | `CLAUDE.md` | Règles du projet, chargées à chaque session | Stack, conventions, architecture, sources de vérité, règles du workflow |
   | Subagents | Rôles spécialisés, chacun avec son contexte et ses outils limités | `po`, `dev`, `reviewer`, `testeur`, `expert-recruteur` (`.claude/agents/`) |
   | MCP | Outils branchés sur des services externes | Jira (tickets `CTT-n`), Confluence (documentation) |
-  | Hooks et permissions | Garde-fous imposés par l'outil lui-même, pas par la bonne volonté du modèle | `.claude/settings.json` (règles `deny`) et le hook `.claude/hooks/guard.py` : aucun agent ne peut commiter, pousser, fusionner, réécrire l'historique ni lire le PDF du sujet ; le garde-fou est testé dans la CI |
+  | Hooks et permissions | Garde-fous imposés par l'outil lui-même, pas par la bonne volonté du modèle | `.claude/settings.json` (règles `deny`) et le hook `.claude/hooks/guard.py` refusent aux agents les commandes qui commitent, poussent, fusionnent ou réécrivent l'historique, et la lecture du PDF du sujet ; garde-fou contre les erreurs et les oublis, pas contre un contournement délibéré ; testé dans la CI |
   | Skill | Savoir-faire packagé, chargé seulement quand la tâche s'y prête | `/nouvelle-story` (`.claude/skills/nouvelle-story/SKILL.md`) : le workflow complet d'une fonctionnalité |
 
 - Branches : `feature/CTT-n-<sujet>` depuis `develop`, PR vers `develop` ; `main` reçoit les livraisons (tag `vX.Y.Z`).
@@ -144,3 +144,4 @@ correspondance code → statut HTTP.
   ce cas, elles occuperaient tout le lot.
 - Une panne de base au milieu d'un passage du job produit au plus 2 lignes `ERROR`.
 - Pas de délai maximal d'attente du verrou d'une commande.
+- Les garde-fous des agents (hook et permissions) arrêtent les erreurs et les oublis, pas un contournement délibéré : une commande construite indirectement (variable, script Python, motif de fichier) n'est pas reconnue. Seul Dan détient les droits d'écriture sur le dépôt distant.

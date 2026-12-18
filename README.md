@@ -246,12 +246,16 @@ Limites connues, assumées :
 - Le plancher « total jamais négatif » est inatteignable avec les règles visibles ; il est conservé par prudence.
 - Les données de démonstration ont été déplacées dans `db/dev` (profil `dev` seulement) : une base de production qui
   les aurait déjà reçues échouerait à la validation Flyway. Aucun environnement de ce type n'existe.
+- Les garde-fous des agents (hook et permissions) arrêtent les erreurs et les oublis, pas un contournement délibéré : une commande construite indirectement (variable, script Python, motif de fichier) n'est pas reconnue. Seul Dan détient les droits d'écriture sur le dépôt distant.
 - L'API n'est pas sécurisée (v1.0.0) : les routes et `/actuator/prometheus` sont accessibles sans authentification.
 
 Évolutions possibles, non réalisées par choix de périmètre :
 - Sécurisation de l'API par JWT, avec un rôle administrateur pour gérer les produits (prévue comme v2.0.0).
 - Livraison continue : publication automatique de l'image Docker à la fusion vers `main`.
 - Tri paramétrable de la liste des commandes (seul le tri par date décroissante est proposé).
+- Exploitation : logs structurés avec un identifiant de corrélation, délai maximal d'attente des verrous
+  (`lock_timeout`), index sur `order_line.product_id` (nouvelle migration).
+- Code : un objet du domaine en entrée d'`OrderService` à la place du DTO web, des classes de test d'API plus courtes.
 
 ## 9. Démarche : un projet piloté avec une équipe d'agents IA
 
@@ -273,7 +277,7 @@ L'outillage des agents s'appuie sur les cinq notions de Claude Code :
 | `CLAUDE.md` | Règles du projet, chargées à chaque session | Stack, conventions, architecture, sources de vérité, règles du workflow |
 | Subagents | Rôles spécialisés, chacun avec son contexte et ses outils limités | `po`, `dev`, `reviewer`, `testeur`, `expert-recruteur` (`.claude/agents/`) |
 | MCP | Outils branchés sur des services externes | Jira (tickets `CTT-n`), Confluence (documentation) |
-| Hooks et permissions | Garde-fous imposés par l'outil lui-même, pas par la bonne volonté du modèle | `.claude/settings.json` (règles `deny`) et le hook `.claude/hooks/guard.py` : aucun agent ne peut commiter, pousser, fusionner, réécrire l'historique ni lire le PDF du sujet ; le garde-fou est testé dans la CI |
+| Hooks et permissions | Garde-fous imposés par l'outil lui-même, pas par la bonne volonté du modèle | `.claude/settings.json` (règles `deny`) et le hook `.claude/hooks/guard.py` refusent aux agents les commandes qui commitent, poussent, fusionnent ou réécrivent l'historique, et la lecture du PDF du sujet ; garde-fou contre les erreurs et les oublis, pas contre un contournement délibéré ; testé dans la CI |
 | Skill | Savoir-faire packagé, chargé seulement quand la tâche s'y prête | `/nouvelle-story` (`.claude/skills/nouvelle-story/SKILL.md`) : le workflow complet d'une fonctionnalité |
 
 Cycle de chaque fonctionnalité (skill `/nouvelle-story`) : story → validation → développement → revue → arbitrage → corrections → recette →
@@ -290,7 +294,8 @@ Le candidat a régulièrement **remis en cause les propositions de l'IA**, par e
 
 En fin de projet, un agent `expert-recruteur` a évalué le projet comme le ferait un recruteur
 ([`docs/evaluation-expert.md`](docs/evaluation-expert.md)) ; le candidat a choisi de corriger **toutes** ses
-recommandations avant la livraison.
+recommandations avant la livraison. Une deuxième évaluation, juste avant la v1.0.0, constate les 9 recommandations
+traitées (note de 8,0 à 9,1 sur 10) ; ses derniers points ont été corrigés avant la livraison.
 
 Toutes ces discussions et décisions sont tracées dans le [journal des agents](docs/journal-agents.md)
 (partie 2 : propositions et décisions ; partie 3 : remises en cause des choix de l'IA).

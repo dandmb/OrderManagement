@@ -19,5 +19,8 @@ out/
 # Claude Code : réglages locaux propres au poste (les agents et CLAUDE.md, eux, sont versionnés)
 .claude/settings.local.json
 
+# Fichiers de session du compilateur Kotlin
+.kotlin/
+
 # Sujet du test : document du cabinet, non redistribué dans le dépôt
 sujet-test-technique.pdf

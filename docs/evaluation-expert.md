@@ -99,3 +99,163 @@ livrable exploitable).
 - Priorités : OpenAPI, cohérence de la validation des URL, README, test sur les règles cachées (effort faible) ; puis exceptions sans HTTP, Docker et métriques.
 - Non vérifié en détail : chaque story et chaque classe de test ligne à ligne, la collection Postman (non rejouée).
 - Application arrêtée ; une commande créée (id 1552) puis annulée par l'API, stock rendu ; aucun autre fichier modifié.
+
+## Deuxième évaluation (2026-12-18, avant v1.0.0)
+
+État évalué : `develop` à `f7a4598` (PR #17 à #23, tickets CTT-24 à CTT-26), plus la recette finale. Celle-ci n'était
+pas commitée au début de l'évaluation. Elle l'a été pendant l'évaluation, dans le commit `01dae66` de la branche
+`feature/CTT-26-recette-finale` (`recette-v1.md`, `scripts/`, notes en tête de 5 anciens rapports, README, journal).
+Écart avec la première évaluation : 89 fichiers, +2 004 / −505 lignes (`git diff 6516916 f7a4598 --stat`), plus
+`01dae66` (11 fichiers, +1 518 lignes).
+
+### Ce qui a été vérifié
+
+- **Build** : `./gradlew build --rerun-tasks` (JDK 21) → BUILD SUCCESSFUL, **460 tests, 0 échec, 0 erreur, 0 ignoré**
+  (agrégat de `build/test-results/test/*.xml`). JaCoCo : **96,9 % des lignes, 84,1 % des branches**. Les tâches
+  `ktlintMainSourceSetCheck` et `ktlintTestSourceSetCheck` ont tourné dans ce build.
+- **Garde-fou** : `python3 .claude/hooks/guard_test.py` → 12 tests OK (Python 3.14). Je n'ai pas rejoué le test sous
+  Python 3.9. J'ai aussi envoyé à `guard.py` des événements JSON fabriqués à la main (lecture seule, rien n'a été
+  exécuté) : voir la section 4. Effet observé en direct : une de mes commandes Bash qui citait le nom du PDF a été
+  refusée par le hook.
+- **Application** : jar lancé sur le port 8081 (profil dev, base du compose), sondé puis arrêté. Je n'ai créé aucune
+  commande. `/orders/0x1` → 400, `/orders/%201` → 400, `/customers/0x1/orders` → 400, `/orders/%2B1` → 200 (choix
+  documenté). `{"shippingZone":"FRANCE","lines":[]}` → 400 avec les deux erreurs (`customerId`, `lines`).
+  `/v3/api-docs` : `POST /orders` en 201/400/409/422 avec un résumé, et un corps `application/problem+json` → `Problem`
+  sur les 4xx. `/actuator/prometheus` expose les 3 métriques métier. `/actuator/info` → `"version":"0.0.1-SNAPSHOT"`.
+- **Lecture** : tout le code de production modifié (exceptions, gestionnaire d'erreurs, OpenAPI, `PathId`, contrôleurs,
+  job), `Dockerfile`, compose, CI, Dependabot, `build.gradle.kts`, `.gitignore`, configuration, `decisions.md`, le
+  journal (entrées du 2026-12-16 au 2026-12-18), `.claude/` (settings, hook, skill, `testeur.md`), `recette-v1.md` et
+  le début de `recette-v1.py`. Je n'ai **pas** rejoué le script de recette ni le lanceur Postman (je reprends les
+  résultats rapportés dans `recette-v1.md:6`), ni relu `historique-decisions.md` en entier.
+
+### 1. Suivi des 9 recommandations
+
+| # | Recommandation | Statut | Preuve |
+|---|---|---|---|
+| 1 | OpenAPI complet | **Traitée** | 201 + en-tête `Location` + schéma (`OrderController.kt:28-37`) ; erreurs déclarées par route (`OrderController.kt:48-79`, `CustomerOrderController.kt:20-23`) ; schéma `Problem` déclaré une fois et rattaché à toutes les 4xx (`OpenApiConfig.kt:36-50`, `:52-76`) ; testé (`OpenApiDocumentationTest.kt`). Vérifié sur `/v3/api-docs`. Restes mineurs : le 500 n'est pas documenté (le filtre ne prend que les 4xx, `OpenApiConfig.kt:48`), et la version est codée en dur à `"1.0"` (`OpenApiConfig.kt:29`). |
+| 2 | Identifiants d'URL harmonisés | **Traitée** | Une seule lecture (`PathId.kt:12-25`), utilisée par les 3 routes de commande (`OrderController.kt:54`, `:68`, `:83`) et par la liste (`CustomerOrdersQuery.kt:22`) ; tests `0x1` et espace ajoutés (`GetOrderApiTest.kt`, +18 lignes). Vérifié : 400 sur toutes les routes. `+1` reste accepté, et c'est écrit (`decisions.md:49`). |
+| 3 | Phrase du README | **Traitée** (on a corrigé la phrase, on n'a pas cumulé les erreurs) | `README.md:95-97` et `decisions.md:51` disent maintenant qu'une valeur illisible est signalée seule. Vérifié : les erreurs de contraintes sont bien toutes listées d'un coup. |
+| 4 | Test des règles cachées | **Traitée** | `HiddenRulesAreNotImplementedTest.kt:22-35` (VIP : 15 min) et `:37-58` (VIP 200 € → 171,00 €, pas de remise de 20 %). Le test est cité dans `decisions.md:9`. Ce sont des tests unitaires (domaine et prix), complétés en boîte noire par la recette (`recette-v1.md:58-65`). |
+| 5 | Statut HTTP hors du domaine | **Traitée** | `BusinessException.kt:4-5` ne porte plus qu'un code, un message et des propriétés ; correspondance code → statut au seul endroit `ApiExceptionHandler.kt:164-173` ; `BusinessStatusesTest.kt:34-54` échoue si une exception n'a pas de statut ou si un statut n'a plus d'exception. Grep : plus aucun `org.springframework.http` dans `src/main` hors `shared/exception`, sauf `ResponseEntity` dans un contrôleur, ce qui est sa place. |
+| 6 | Docker, métriques, info | **Traitée** | `Dockerfile:1-22` (multi-étapes, JRE 21, utilisateur non root, contrôle de santé, `prod` par défaut) ; service `app` sous un profil du compose (`docker-compose.yml:31-46`) ; image construite par la CI sans publication (`ci.yml:36-48`) ; Prometheus (`build.gradle.kts:39`, `application.yaml:31-35`) avec 3 métriques métier (`ReservationExpiryJob.kt:35-41`, `ApiExceptionHandler.kt:28-30`) ; `buildInfo()` (`build.gradle.kts:55-58`). Vérifié sur l'application. Je n'ai pas construit l'image moi-même : le journal l'atteste (`journal-agents.md:88`, `:96`). |
+| 7 | Documentation à jour | **Traitée** | `decisions.md:3-5` décrit l'état final, l'historique est dans `historique-decisions.md` ; grep des codes internes (`C15-K5`, `Q13`…) dans `src` : vide ; `testeur.md:10-18` à jour (script versionné, aucune classe de test) ; commentaire de `TestData` corrigé (grep « not exposed » : vide) ; journal « Trois parties » (`journal-agents.md:3`). Scripts de recette versionnés dans `01dae66` (`docs/recette/scripts/recette-v1.py`, `postman-runner.mjs`). Les scripts d'origine de CTT-10/11/17/18/19 sont perdus ; une note de renvoi les remplace (`CTT-17-expiration-reservations.md:3`). |
+| 8 | ktlint et Dependabot | **Traitée** | `build.gradle.kts:7`, `:66-77` (ktlint rattaché à `check`, donc bloquant, vu dans le build) ; `.github/dependabot.yml:1-32` (Gradle, Actions, Docker ; jamais de nouvelle version majeure de Java). Dependabot a déjà servi (`ac0e527`, PR #18). |
+| 9 | Données de démo seulement en dev | **Traitée** | `application.yaml:13-15` (schéma seul), `application-dev.yaml:7-9` (ajoute `db/dev`), `db/dev/V2__seed_customers_and_products.sql` déplacée sans modification. L'effet de bord sur une base qui aurait déjà reçu ces données est écrit (`README.md:247-248`). |
+
+Bilan : **9 recommandations traitées sur 9**.
+
+### 2. Grille des 10 critères
+
+| # | Critère | Note (1re → 2e) | Écart | Justification |
+|---|---|---|---|---|
+| 1 | Conformité au sujet | 9 → **10** | +1 | Le seul manque est comblé : les règles cachées ont un test dédié (`HiddenRulesAreNotImplementedTest.kt`), une recette en boîte noire (`recette-v1.md:58-65`) et la mention dans `decisions.md:7-9` et `README.md:9-12`. Les règles visibles sont inchangées et toujours vertes (460 tests). |
+| 2 | Architecture | 8 → **9** | +1 | Le domaine et `catalog` ne connaissent plus HTTP (`BusinessException.kt:4-5`, `ApiExceptionHandler.kt:164-173`), et la frontière est gardée par un test. Modulith reste vert. Il reste un défaut : le service reçoit toujours le DTO web aux champs nullables et refait des `checkNotNull` (`OrderService.kt:33-37`). |
+| 3 | Qualité du code | 8 → **9** | +1 | 201 renvois à des codes internes retirés (`journal-agents.md:90`), une seule lecture d'identifiant (`PathId.kt`), style imposé par ktlint. Le code reste court (1 581 lignes de Kotlin de production). Restes : la correspondance de `BUSINESS_STATUSES` passe par `getValue` (`ApiExceptionHandler.kt:38`), qui donnerait un 500 sur un code oublié (le test le couvre) ; la version du build est restée `0.0.1-SNAPSHOT` (`build.gradle.kts:12`). |
+| 4 | Modèle de domaine | 8 → **9** | +1 | Le principal reproche (HTTP dans `Order` et `catalog`) est levé : `Order.kt` n'importe plus que du domaine et de JPA. Transitions, invariants et prix figés sont inchangés. Le `check` de `expire` reste une erreur de programmation, ce qui est cohérent avec la requête de verrouillage du job. |
+| 5 | API REST | 7 → **9** | +2 | Les trois défauts vérifiés en première évaluation sont corrigés et revérifiés : OpenAPI en 201 avec les erreurs et `Problem`, identifiants stricts partout, README exact. Restes mineurs : 500 non documenté (`OpenApiConfig.kt:48`), version OpenAPI `"1.0"` codée en dur (`OpenApiConfig.kt:29`) alors que le build annonce `0.0.1-SNAPSHOT`, et une valeur JSON illisible masque toujours les autres erreurs (assumé, documenté). |
+| 6 | Persistance | 8 → **9** | +1 | Plus de données de démonstration en prod (`application.yaml:13-15`, `application-dev.yaml:7-9`), sans réécrire de migration commitée. Reste : la clé étrangère `order_line.product_id` n'a toujours pas d'index (il faudrait une V4), ce qui est sans effet aujourd'hui. |
+| 7 | Concurrence et cohérence | 9 → **9** | = | Rien n'a régressé. Le job et les conflits sont maintenant mesurables (`ReservationExpiryJob.kt:35-48`, `ApiExceptionHandler.kt:28-47`), et la recette rejoue les verrous de l'extérieur avec une transaction qui tient le verrou (`recette-v1.md:51-52`). La limite assumée reste : aucun délai maximal d'attente du verrou (`decisions.md:146`). |
+| 8 | Tests | 8 → **9** | +1 | 460 tests (+27), dont des tests de contrat (`OpenApiDocumentationTest`), d'observabilité (`ObservabilityTest`), de correspondance des statuts (`BusinessStatusesTest`) et des règles cachées. La recette est enfin rejouable, et elle a été vérifiée capable d'échouer avec des mutants (`recette-v1.md:13`, `:73`). Restes : les classes d'API sont toujours longues (`CreateOrderApiTest.kt`, 463 lignes), l'attente de 500 ms est toujours là (`ConfirmOrderConcurrencyTest.kt:192`), et le script de recette fait 1 307 lignes et consomme 1 unité de stock par exécution (`recette-v1.md:38`). |
+| 9 | Industrialisation | 6 → **8** | +2 | Image Docker (non root, contrôle de santé, `prod` par défaut), application dans le compose, image construite par la CI avec cache, Prometheus et `info`, ktlint bloquant, Dependabot sur trois écosystèmes, garde-fou des agents testé en CI (`ci.yml:30-31`). Manques : aucune publication d'image (assumé, cité en évolution), pas de logs structurés ni d'identifiant de corrélation, version de build non alignée sur la livraison, `.kotlin/` absent du `.gitignore` (un fichier de session du compilateur a été commité, section 4), `/actuator/prometheus` ouvert sans authentification (assumé, `README.md:249`). |
+| 10 | Démarche et pilotage | 8 → **9** | +1 | Le pilotage par le lead est mieux prouvé qu'avant (détail en section 5) : refus de la proposition de l'IA de ne corriger qu'une partie des recommandations, garde-fous techniques plutôt que des consignes, revue finale dont les 3 points importants ont été corrigés. Contreparties : la documentation dépasse largement le code (environ 4 860 lignes de docs et `.claude/` pour 1 581 de production), et le README affirme qu'« aucun agent ne peut » écrire l'historique (`README.md:276`, `decisions.md:132`), ce qui est trop fort (section 4). |
+
+### 3. Note globale : **9,1 / 10** (8,0 en première évaluation, +1,1)
+
+Même pondération qu'en première évaluation (conformité 15 %, industrialisation 5 %, les huit autres critères 10 %) :
+(10×15 + 9×10 + 9×10 + 9×10 + 9×10 + 9×10 + 9×10 + 9×10 + 8×5 + 9×10) / 100 = **9,10**.
+
+Pourquoi la note monte : les recommandations n'ont pas été traitées en surface. Chacune a été corrigée, testée
+(tests rouges puis verts tracés dans `journal-agents.md:84-92`) et revérifiée sur l'application, sans régression.
+Les deux critères les plus faibles (API, industrialisation) gagnent 2 points. Pourquoi elle ne va pas plus haut : il
+n'y a aucun défaut bloquant, mais quelques restes visibles par un relecteur attentif (version `0.0.1-SNAPSHOT` pour
+une livraison v1.0.0, fichier de compilation commité, garde-fou présenté comme infranchissable, `checkNotNull` dans
+le service, classes de test longues, pas de logs corrélables), plus un coût de processus toujours élevé pour ce
+périmètre.
+
+### 4. Ce qui reste à améliorer, par impact
+
+**Avant la livraison de ce soir** (court, sans toucher au comportement) :
+
+| # | Action | Effort | Pourquoi maintenant |
+|---|---|---|---|
+| 1 | Passer la version à `1.0.0` (`build.gradle.kts:12`) et aligner celle d'OpenAPI (`OpenApiConfig.kt:29`, au mieux lue depuis `BuildProperties`, sinon `"1.0.0"`) ; adapter le nom du jar dans `recette-v1.md:3`, `:10`, `:21` | Faible (15 min, puis `./gradlew build`) | Le tag `v1.0.0` sur un jar et un `/actuator/info` qui annoncent `0.0.1-SNAPSHOT` (vérifié), c'est la première incohérence qu'un recruteur verra. Les tests ne vérifient que la présence de la version (`ObservabilityTest.kt:63`, `OpenApiDocumentationTest.kt:38`) et le `Dockerfile` prend `order-management-*.jar` : aucun risque de casse. |
+| 2 | Retirer du dépôt `.kotlin/sessions/kotlin-compiler-13959854835487999045.salive`, commité par erreur dans `01dae66` (`git show --stat 01dae66`), et ajouter `.kotlin/` au `.gitignore` (absent de `.gitignore:1-23`) | Faible (2 min) | C'est un fichier temporaire du démon Kotlin, créé par un build en cours au moment du commit (le mien tournait à cette heure-là). Il a déjà disparu du disque, d'où le ` D` dans `git status`. Un artefact de build dans le commit de livraison fait négligé. |
+| 3 | Nuancer la phrase « aucun agent ne peut commiter… » (`README.md:276`, `decisions.md:132`) : les commandes Git d'écriture et la lecture du PDF sont refusées par l'outil, mais le garde-fou est une liste de refus qu'une indirection contourne (vérifié : `G=git; $G commit`, `python3 -c "os.system('git commit …')"` et une lecture du PDF par motif glob passent avec le code 0) | Faible (5 min) | Une affirmation absolue et fausse, dans la section qu'un recruteur lira le plus attentivement. « Garde-fou contre les erreurs, pas contre la malveillance » est plus juste et plus crédible. |
+| 4 | CI verte sur la branche, PR `develop` → `main`, tag `v1.0.0` avec quelques lignes de notes de version (contenu, limites connues, évolutions) | Faible | Clôt proprement la livraison ; les notes de version évitent au lecteur de reconstituer le périmètre à partir de 23 PR. |
+
+À ne pas faire ce soir : tout changement de code au-delà de la version. Le reste ne justifie pas de prendre un risque
+la veille de la livraison.
+
+**Évolutions** (après v1.0.0, de l'impact le plus fort au plus faible) :
+
+1. Sécurisation JWT avec un rôle administrateur, y compris pour `/actuator/prometheus` (v2.0.0, déjà prévue,
+   `README.md:252`). Effort élevé ; c'est la seule vraie lacune pour une mise en production.
+2. CD : publication de l'image à la fusion vers `main` (déjà citée, `README.md:253`). Effort moyen. On pourra en
+   profiter pour construire l'image à partir du jar de la CI plutôt que de recompiler dans le `Dockerfile`.
+3. Logs structurés (JSON) et identifiant de corrélation par requête. Effort faible à moyen ; c'est le seul manque
+   d'observabilité notable.
+4. `lock_timeout` sur les transactions qui verrouillent une commande, pour lever la limite assumée
+   (`decisions.md:146`). Effort faible ; gain en résilience.
+5. Une commande du domaine (non nullable) entre le contrôleur et `OrderService`, à la place du DTO web et des
+   `checkNotNull` (`OrderService.kt:33-37`). Effort faible.
+6. Migration V4 avec un index sur `order_line.product_id`, et 500 `INTERNAL_ERROR` documenté dans OpenAPI. Effort faible.
+7. Tests : découper les classes d'API de plus de 400 lignes, remplacer l'attente de 500 ms par une détection de
+   l'attente du verrou (`pg_locks`), rendre le script de recette neutre sur le stock. Effort moyen.
+8. Garde-fou : documenter ses limites dans `guard.py`, ou passer à une liste d'autorisations pour les agents qui n'ont
+   pas besoin de Git. Effort faible.
+
+### 5. Regard d'un recruteur sur la démarche avec les agents IA
+
+**L'outillage `.claude/`** est cohérent et sans gadget. On y trouve cinq agents avec des outils limités au rôle :
+le `reviewer` ne peut pas écrire, le `po` n'a pas Bash (`.claude/agents/*.md:4`). `settings.json:3-10` refuse
+l'écriture de l'historique et la lecture du PDF. Le hook `guard.py` refuse aussi en cas d'erreur interne
+(`guard.py:163-165`), il est testé (12 tests) et ses tests tournent dans la CI (`ci.yml:30-31`). La skill
+`/nouvelle-story` décrit le flux d'une fonctionnalité en 9 étapes, avec les points de validation du lead
+(`SKILL.md:11-27`). C'est un usage mûr : le candidat a compris qu'une consigne dans un prompt ne garantit rien et
+qu'il faut un contrôle par l'outil. La limite est celle de toute liste de refus : elle est contournable (vérifié en
+section 4), et la documentation la présente comme absolue. Point positif : la revue finale a trouvé un vrai défaut
+du garde-fou (il plantait sous Python 3.9 avec le code 1, donc laissait tout passer), et il a été corrigé
+(`journal-agents.md:94-95`).
+
+**Le journal** (`journal-agents.md`, 202 lignes) reste la meilleure pièce du dossier pour un recruteur. Ses trois
+parties (interventions, propositions et décisions, remises en cause) répondent à la question « qui a décidé ? ».
+L'agent principal revérifie le travail des sous-agents : build relancé, tests comptés (`:84-92`, `:95`, `:97`).
+
+**La preuve du pilotage par le lead** est concrète et datée :
+- L'IA proposait de ne traiter que les recommandations d'effort faible ; Dan impose de tout corriger, avec un commit
+  par recommandation et une nouvelle évaluation (`journal-agents.md:165`). L'historique Git le confirme : un commit
+  par recommandation, de `9d0041e` à `3d3432f`.
+- L'IA proposait de ne pas créer d'historique des décisions ; Dan l'exige (`:166`).
+- Les garde-fous techniques et la skill viennent d'une demande de Dan, qui a constaté que tout reposait sur des
+  consignes (`:170`).
+- Dan demande à quoi sert l'étape Docker de la CI avant de choisir entre trois options (`:174`).
+- Seuls Dan et Dependabot apparaissent comme auteurs des commits (`git log`), sans aucune ligne `Co-Authored-By`.
+  C'est cohérent avec la règle « seul Dan commite ». Revers de la règle : le commit `01dae66`, fait à la main, a
+  embarqué un fichier temporaire. Le garde-fou protège contre les commits des agents, pas contre un `git add` trop
+  large du lead.
+
+**Ce qu'un recruteur se demandera** : où commence le code de Dan ? Le dossier prouve le pilotage, l'arbitrage et la
+vérification, pas l'écriture du code. Le candidat l'assume clairement (`README.md:256-259`). À l'entretien, il faudra
+qu'il sache expliquer de lui-même la règle de verrouillage, le `SKIP LOCKED` et les arrondis. Le volume de processus
+(stories, recettes, revues, deux évaluations) peut aussi être perçu comme lourd pour un test de ce périmètre. Il
+montre néanmoins une méthode qu'on voudrait voir appliquée dans une équipe.
+
+### En une phrase (deuxième évaluation)
+
+Un projet devenu solide de bout en bout, avec un contrat d'API exact, un livrable conteneurisé et observable et une
+concurrence prouvée, livré par un candidat qui pilote les agents IA avec méthode et esprit critique. Il lui reste à
+soigner les finitions de la livraison (version, fichiers commités) et à mesurer ses propres affirmations sur les
+garde-fous.
+
+## Rapport au lead
+
+- Note globale : **9,1 / 10** (8,0 → 9,1). Conformité 10 (+1), API 9 (+2), industrialisation 8 (+2), concurrence 9 (=), tous les autres critères 9 (+1).
+- Build revérifié : 460 tests, 0 échec, 96,9 % des lignes et 84,1 % des branches, ktlint passé ; `guard_test.py` : 12 OK.
+- Recommandations : 9 traitées sur 9 (la 7 est close par le commit `01dae66` de la recette).
+- Revérifié sur l'application (port 8081, aucune commande créée) : identifiants stricts partout, OpenAPI en 201 avec les erreurs, métriques Prometheus. Règles cachées : test dédié et recette, toujours absentes.
+- Avant ce soir (1) : version `1.0.0` (`build.gradle.kts:12`, `OpenApiConfig.kt:29`, noms de jar dans `recette-v1.md`). Aujourd'hui `/actuator/info` annonce `0.0.1-SNAPSHOT`.
+- Avant ce soir (2) : `01dae66` contient `.kotlin/sessions/…salive` (fichier temporaire du compilateur) ; le retirer et ajouter `.kotlin/` au `.gitignore`.
+- Avant ce soir (3) : nuancer « aucun agent ne peut… » (`README.md:276`, `decisions.md:132`), puis CI verte, PR vers `main` et tag `v1.0.0` avec des notes de version.
+- Évolutions : JWT (v2.0.0), CD et publication de l'image, logs corrélés, `lock_timeout`, index V4, commande de domaine à la place du DTO web.
+- Non vérifié : le script de recette et Postman (non rejoués), la construction de l'image Docker, le garde-fou sous Python 3.9.
+- Seul `docs/evaluation-expert.md` a été modifié (section ajoutée, première évaluation intacte) ; application arrêtée.

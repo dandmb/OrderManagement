@@ -26,7 +26,7 @@ class OpenApiConfig {
         openApi.info(
             Info()
                 .title("Carbookr order management API")
-                .version("1.0")
+                .version("1.0.0")
                 .description(
                     "Orders with stock reservation, pricing (quantity and loyalty discounts, shipping fees), " +
                         "confirmation within 15 minutes and cancellation within 24 hours. " +
