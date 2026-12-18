@@ -183,7 +183,7 @@ Non applicables à cette story (aucun calcul de montant, aucune annulation par l
 
 ## Rapport au lead
 
-- Fichier produit : `/Users/bizwa_dan/Documents/carbookr-test-technique/docs/stories/CTT-10-confirmation-commande.md`.
+- Fichier produit : `docs/stories/CTT-10-confirmation-commande.md`.
 - 15 critères d'acceptation (CA1 à CA15) : nominal, 14 min 59,999999 s / 15 min pile / +1 µs, expiration avec 2 produits et stock exact, relance, job (donnée de test), CONFIRMED, annulée par le client, erreurs d'URL, 405 / 404, format `ProblemDetail`, contrat C10 étendu (POST, GET, liste), 3 cas de concurrence.
 - CA8 (annulée par le client) ne peut pas être produit par l'API avant CTT-11 : couvert par données de test, à rejouer de bout en bout dans CTT-11. CA6 (expirée par le job) suit le même principe, le job étant CTT-17.
 - 6 questions ouvertes avec recommandation : Q10 (précision de la microseconde), Q11 (`reservationExpiresAt` après annulation), Q12 (noms des propriétés d'erreur), Q13 (null explicite), Q14 (corps ignoré), Q15 (déterminisme du test de concurrence).

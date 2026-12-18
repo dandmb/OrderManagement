@@ -4,7 +4,7 @@ Branche `feature/CTT-16-liste-commandes-client`. Sources des attendus : story CT
 
 ## Méthode et limites
 
-- Recette en boîte noire par appels HTTP sur le jar construit (`build/libs/order-management-0.0.1-SNAPSHOT.jar`), lancé sur le port 8081 (le port 8080 n'a pas été touché), base PostgreSQL locale existante. Script rejouable : `/private/tmp/claude-501/s/214999009065/scratchpad/recette.py`. 61 contrôles exécutés.
+- Recette en boîte noire par appels HTTP sur le jar construit (`build/libs/order-management-0.0.1-SNAPSHOT.jar`), lancé sur le port 8081 (le port 8080 n'a pas été touché), base PostgreSQL locale existante. Script rejouable : `<dossier temporaire>`. 61 contrôles exécutés.
 - Les jeux de données sont créés par `POST /orders` (client 2 PREMIUM vierge au départ, produits 1 à 3). Le jar a été lancé avec `--logging.level.org.hibernate.SQL=DEBUG` (observation uniquement) pour compter les requêtes SQL de CA11.
 - **Limite principale** : le jar utilise l'horloge réelle. Les parties des critères qui exigent `MutableClock` ne sont pas vérifiables en HTTP pur sur ce jar : dates précises de CA1 (10:10, 10:05, 10:00, instant intercalé de OL), départage à `createdAt` identique et écart de 1 µs de CA2, `createdAt` `.123456789` de CA4, montants de CA1 à produit dédié. Elles sont signalées « partiel » ; aucun test `src/test/.../acceptance/` n'a été écrit pour les couvrir (voir anomalies).
 - Aucun code corrigé, aucun commit.

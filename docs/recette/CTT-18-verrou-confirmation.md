@@ -8,7 +8,7 @@ Branche `feature/CTT-18-verrou-confirmation`. Sources des attendus : story CTT-1
 
 - Recette en boîte noire sur un jar reconstruit pour refléter le code actuel (`./gradlew bootJar -q`, sans tests), lancé sur le port 8081 avec `--orders.expiration.fixed-delay=PT5S` (le port 8080 n'a pas été touché), base PostgreSQL locale existante. Jar arrêté à la fin (`pkill`, port 8081 libéré).
 - **Horloge réelle** (pas de `MutableClock` sur le jar). Seule préparation de données : commandes créées par `POST /orders` (ids 695 à 868, dont les 24 appels de la collection Postman) et `UPDATE orders SET created_at = …, reservation_expires_at = …` sur ces seules commandes (recul d'une même durée ; pour la course, échéance recalée à `now() + 3 s + 0,1 s × k` avec `created_at` = échéance − 15 min). Aucune écriture de statut, de `version` ni de stock. Lecture SQL (statut, raison, échéance, `version`, stock) et journal de l'application.
-- Scripts rejouables : `/private/tmp/claude-501/s/214999009065/scratchpad/r18.py` (rafales), `r18c.py` (non concurrent), `coll18.json` (collection copiée avec le port 8081) rejouée par `replay_postman.py`. Journal : `/private/tmp/claude-501/s/214999009065/scratchpad/app18.log`.
+- Scripts rejouables : `<dossier temporaire>` (rafales), `r18c.py` (non concurrent), `coll18.json` (collection copiée avec le port 8081) rejouée par `replay_postman.py`. Journal : `<dossier temporaire>`.
 - Aucun code corrigé, aucun commit, aucun test écrit dans `src/test` (recette sur le jar), `./gradlew test` non lancé.
 
 ## Résultats par critère

@@ -168,7 +168,7 @@ Non applicables (le job ne calcule aucun montant, les montants enregistrés sont
 
 ## Rapport au lead
 
-- Fichier produit : `/Users/bizwa_dan/Documents/carbookr-test-technique/docs/stories/CTT-17-expiration-reservations.md`.
+- Fichier produit : `docs/stories/CTT-17-expiration-reservations.md`.
 - 10 critères d'acceptation (CA1 à CA10) : expiration multi-produits, frontière 14 min 59,999999 s / 15 min avec log, CONFIRMED / CANCELLED intacts, lot 100 + 1, erreur isolée, 409 après expiration, deux passages simultanés, job contre confirmation, job contre annulation, configuration.
 - Montants et stocks calculés à la main dans chaque critère ; seuils 100 / 150, poids et 24 h déclarés non applicables.
 - Concurrence job / API : cas déterministes à deux transactions entrelacées (job premier, API première), car l'horloge unique interdit le même instant pour l'échéance et la confirmation.
