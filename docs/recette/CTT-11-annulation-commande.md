@@ -1,5 +1,7 @@
 # Recette CTT-11 — annulation d'une commande (POST /orders/{id}/cancel)
 
+> Script d'origine non conservé ; la non-régression est couverte par `docs/recette/scripts/recette-v1.py` (recette v1, 2026-12-18).
+
 Branche `feature/CTT-11-annulation-commande`. Sources des attendus : story CTT-11 (CA1 à CA9, validée le 2026-12-16) et `docs/decisions.md` (A5, A10, C13, C15b, C16, C16b, tableau des codes). Code source et PDF non lus.
 
 ## Méthode et limites

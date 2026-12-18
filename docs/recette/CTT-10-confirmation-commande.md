@@ -1,5 +1,7 @@
 # Recette CTT-10 — confirmation d'une commande (POST /orders/{id}/confirm), version simplifiée
 
+> Script d'origine non conservé ; la non-régression est couverte par `docs/recette/scripts/recette-v1.py` (recette v1, 2026-12-18).
+
 Branche `feature/CTT-10-confirmation-commande`. Sources des attendus : story CTT-10 (note de révision 2 et section « Révision 2 » : CA3 à CA5 et CA14 réécrits, CA15 supprimé, messages `detail` exacts) et `docs/decisions.md` (C13, C15, C15b, tableau des codes). Code source et PDF non lus. Cette recette remplace celle de la première version (libération du stock à l'expiration), devenue obsolète.
 
 ## Méthode et limites

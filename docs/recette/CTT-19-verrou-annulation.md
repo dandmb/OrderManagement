@@ -1,5 +1,7 @@
 # Recette CTT-19 — verrouillage pessimiste de l'annulation (POST /orders/{id}/cancel)
 
+> Script d'origine non conservé ; la non-régression est couverte par `docs/recette/scripts/recette-v1.py` (recette v1, 2026-12-18).
+
 Branche `feature/CTT-19-verrou-annulation`. Sources des attendus : story CTT-19 (CA1 à CA6, validée le 2026-12-16) et `docs/decisions.md` (C18, C20). Code source (`src/main`) et PDF non lus.
 
 ## Méthode et limites
