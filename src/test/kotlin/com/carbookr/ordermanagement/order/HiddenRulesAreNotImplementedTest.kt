@@ -3,10 +3,10 @@ package com.carbookr.ordermanagement.order
 import com.carbookr.ordermanagement.customer.CustomerStatus
 import com.carbookr.ordermanagement.order.entity.Order
 import com.carbookr.ordermanagement.order.entity.OrderLine
+import com.carbookr.ordermanagement.order.enums.ShippingZone
 import com.carbookr.ordermanagement.order.pricing.OrderPricing
 import com.carbookr.ordermanagement.order.pricing.PriceBreakdown
 import com.carbookr.ordermanagement.order.pricing.PricingLine
-import com.carbookr.ordermanagement.order.pricing.ShippingZone
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal

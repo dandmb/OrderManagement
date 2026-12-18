@@ -1,6 +1,7 @@
-package com.carbookr.ordermanagement.order.dto
+package com.carbookr.ordermanagement.order.dto.request
 
-import com.carbookr.ordermanagement.order.pricing.ShippingZone
+import com.carbookr.ordermanagement.order.enums.ShippingZone
+import com.carbookr.ordermanagement.order.validation.UniqueProductIds
 import com.carbookr.ordermanagement.shared.ValidationMessages
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotEmpty

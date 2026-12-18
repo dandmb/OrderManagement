@@ -1,6 +1,6 @@
 package com.carbookr.ordermanagement.order.exception
 
-import com.carbookr.ordermanagement.order.entity.OrderStatus
+import com.carbookr.ordermanagement.order.enums.OrderStatus
 import com.carbookr.ordermanagement.shared.BusinessException
 
 /**

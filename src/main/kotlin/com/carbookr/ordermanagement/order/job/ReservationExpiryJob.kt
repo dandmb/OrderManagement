@@ -1,4 +1,4 @@
-package com.carbookr.ordermanagement.order.service
+package com.carbookr.ordermanagement.order.job
 
 import com.carbookr.ordermanagement.catalog.StockService
 import com.carbookr.ordermanagement.order.repository.OrderRepository

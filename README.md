@@ -53,6 +53,21 @@ docker compose up -d          # PostgreSQL 17 + pgAdmin seulement
 Données de démonstration (profil `dev` uniquement) : trois clients, un par statut (1 `STANDARD`, 2 `PREMIUM`,
 3 `VIP`), et cinq produits (le produit 5 n'a que 2 unités en stock, pour tester le refus).
 
+### Tester l'API avec Postman
+
+La collection couvre chaque route, cas nominaux et erreurs, avec ses assertions (33 au total). Les requêtes
+s'enchaînent : la création enregistre l'identifiant de la commande dans la variable `orderId`, que la consultation, la
+confirmation et l'annulation réutilisent. Il faut donc lancer la collection entière, dans l'ordre.
+
+1. Lancer l'application (ci-dessus) et vérifier http://localhost:8080/actuator/health → `{"status":"UP"}`.
+2. Dans Postman : **Import** → le fichier `docs/postman/order-management.postman_collection.json`.
+3. Sur la collection : **⋯** → **Run collection**, toutes les requêtes cochées dans l'ordre, 1 itération → **Run**.
+4. Résultat attendu : **33 passed, 0 failed**.
+
+La variable `baseUrl` de la collection vaut `http://localhost:8080` ; la modifier pour viser un autre port. Si le test
+« 409 - Stock insuffisant » échoue après d'anciens essais, `docker compose down -v && docker compose up -d` remet les
+données de départ. Sans Postman : `node docs/recette/scripts/postman-runner.mjs http://localhost:8080`.
+
 ```bash
 ./gradlew build               # tests (Docker requis pour Testcontainers) + seuil de couverture
 ```
@@ -130,6 +145,8 @@ flowchart LR
 
 - L'API publique d'un module est à la racine de son paquet (`catalog/StockService.kt`, `customer/CustomerService.kt`) ;
   ses sous-paquets (`entity/`, `repository/`) sont internes. `order` ne voit jamais les entités des autres modules.
+- Dans un module, chaque classe est dans le sous-paquet de son rôle : `controller/`, `dto/request/`,
+  `dto/response/`, `entity/`, `enums/`, `exception/`, `job/`, `repository/`, `service/`, `util/`, `validation/`.
 - Le calcul des prix (`order/pricing`) est en Kotlin pur, sans Spring ni JPA.
 - Les transitions d'état sont dans l'entité `Order` (`confirm`, `cancel`, `expire`) : chaque méthode vérifie ses
   règles **avant** toute modification et lève une exception métier ; les services font quelques lignes.
@@ -309,4 +326,5 @@ Toutes ces discussions et décisions sont tracées dans le [journal des agents](
 | [`docs/journal-agents.md`](docs/journal-agents.md) | Interventions des agents et décisions du candidat |
 | [`docs/audit-simplification.md`](docs/audit-simplification.md) | Audit de simplicité de fin de projet |
 | [`docs/evaluation-expert.md`](docs/evaluation-expert.md) | Évaluation du projet par l'agent expert-recruteur |
+| [`CHANGELOG.md`](CHANGELOG.md) | Notes de version (v1.0.0) |
 | [`CLAUDE.md`](CLAUDE.md), [`.claude/agents/`](.claude/agents/) | Règles du projet et définition des agents |

@@ -1,5 +1,6 @@
-package com.carbookr.ordermanagement.order.dto
+package com.carbookr.ordermanagement.order.validation
 
+import com.carbookr.ordermanagement.order.dto.request.CreateOrderLineRequest
 import com.carbookr.ordermanagement.shared.ValidationMessages
 import jakarta.validation.Constraint
 import jakarta.validation.ConstraintValidator

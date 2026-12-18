@@ -1,4 +1,4 @@
-package com.carbookr.ordermanagement.order.dto
+package com.carbookr.ordermanagement.order.dto.response
 
 /** One page of orders: `page` and `size` echo the request, even when the page is empty. */
 data class OrderPageResponse(

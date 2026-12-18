@@ -1,4 +1,4 @@
-package com.carbookr.ordermanagement.order.dto
+package com.carbookr.ordermanagement.order.util
 
 import com.carbookr.ordermanagement.shared.ValidationException
 import com.carbookr.ordermanagement.shared.ValidationMessages

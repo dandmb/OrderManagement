@@ -4,9 +4,10 @@ import com.carbookr.ordermanagement.customer.CustomerStatus
 import com.carbookr.ordermanagement.customer.CustomerStatus.PREMIUM
 import com.carbookr.ordermanagement.customer.CustomerStatus.STANDARD
 import com.carbookr.ordermanagement.customer.CustomerStatus.VIP
-import com.carbookr.ordermanagement.order.pricing.ShippingZone.EUROPE
-import com.carbookr.ordermanagement.order.pricing.ShippingZone.FRANCE
-import com.carbookr.ordermanagement.order.pricing.ShippingZone.WORLD
+import com.carbookr.ordermanagement.order.enums.ShippingZone
+import com.carbookr.ordermanagement.order.enums.ShippingZone.EUROPE
+import com.carbookr.ordermanagement.order.enums.ShippingZone.FRANCE
+import com.carbookr.ordermanagement.order.enums.ShippingZone.WORLD
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments

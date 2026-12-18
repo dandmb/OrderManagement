@@ -1,4 +1,4 @@
-package com.carbookr.ordermanagement.order.entity
+package com.carbookr.ordermanagement.order.enums
 
 /** Why an order ended as CANCELLED. */
 enum class CancellationReason {

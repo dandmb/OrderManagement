@@ -1,8 +1,8 @@
 package com.carbookr.ordermanagement
 
 import com.carbookr.ordermanagement.catalog.StockService
+import com.carbookr.ordermanagement.order.job.ReservationExpiryJob
 import com.carbookr.ordermanagement.order.repository.OrderRepository
-import com.carbookr.ordermanagement.order.service.ReservationExpiryJob
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
 import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat

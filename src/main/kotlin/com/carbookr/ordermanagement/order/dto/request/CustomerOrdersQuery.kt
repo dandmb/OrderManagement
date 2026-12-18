@@ -1,5 +1,6 @@
-package com.carbookr.ordermanagement.order.dto
+package com.carbookr.ordermanagement.order.dto.request
 
+import com.carbookr.ordermanagement.order.util.pathIdError
 import com.carbookr.ordermanagement.shared.ValidationException
 import com.carbookr.ordermanagement.shared.ValidationMessages
 
