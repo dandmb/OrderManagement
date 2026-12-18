@@ -43,18 +43,12 @@ Détails dans `docs/decisions.md`.
 - Kotlin : jamais de `data class` pour une entité JPA ; `data class` pour les DTO et les objets de valeur immuables.
 
 ## Workflow par fonctionnalité
-Branches : `feature/CTT-n-<sujet>` part de `develop` et sa PR vise `develop` ;
-`main` ne reçoit que les livraisons (PR `develop` → `main` + tag `vX.Y.Z`).
-
-Ticket Jira `CTT-n` → branche `feature/CTT-n-<sujet>` (depuis `develop`) →
-PO (story) → **validation Dan** → Dev (TDD) → Reviewer → **arbitrage Dan** → Dev (corrections)
-→ Testeur (recette) → **validation Dan** → Dan commite, pousse, ouvre la PR vers `develop`.
-
-Fin de chaque story qui touche l'API : la collection `docs/postman/order-management.postman_collection.json`
-est enrichie des nouveaux appels (cas nominal + erreurs), puis rejouée contre l'application locale.
-
-Chaque agent termine par une section `## Rapport au lead` (10 lignes max).
-L'agent principal résume chaque intervention dans la conversation et dans `docs/journal-agents.md`
-(partie 1), reporte chaque proposition ou discussion de pilotage avec Dan et la décision retenue
-(partie 2),
-et propose à Dan le message de commit en fin d'étape (Conventional Commits, en français).
+Le déroulé complet est packagé dans la skill `/nouvelle-story` (`.claude/skills/nouvelle-story/SKILL.md`).
+Règles qui s'appliquent toujours :
+- Branches `feature/CTT-n-<sujet>` depuis `develop`, PR vers `develop` ; `main` ne reçoit que les livraisons
+  (PR `develop` → `main` + tag `vX.Y.Z`).
+- Dan valide la story, arbitre chaque revue et valide la recette.
+- Seul Dan commite et pousse : c'est imposé par `.claude/settings.json` (permissions `deny`) et par le hook
+  `.claude/hooks/guard.py`, qui refuse aussi toute lecture du PDF du sujet.
+- Chaque agent termine par une section `## Rapport au lead` (10 lignes max) ; l'agent principal tient
+  `docs/journal-agents.md` (parties 1, 2 et 3) et propose le message de commit (Conventional Commits, en français).

@@ -115,6 +115,16 @@ correspondance code → statut HTTP.
 
 - Agents : `po`, `dev` (TDD), `reviewer` (grille en 12 points), `testeur` (recette boîte noire), `expert-recruteur`
   (évaluation finale).
+- Outillage des agents, une notion par besoin :
+
+  | Notion | Rôle | Dans ce projet |
+  |---|---|---|
+  | `CLAUDE.md` | Règles du projet, chargées à chaque session | Stack, conventions, architecture, sources de vérité, règles du workflow |
+  | Subagents | Rôles spécialisés, chacun avec son contexte et ses outils limités | `po`, `dev`, `reviewer`, `testeur`, `expert-recruteur` (`.claude/agents/`) |
+  | MCP | Outils branchés sur des services externes | Jira (tickets `CTT-n`), Confluence (documentation) |
+  | Hooks et permissions | Garde-fous imposés par l'outil lui-même, pas par la bonne volonté du modèle | `.claude/settings.json` (règles `deny`) et le hook `.claude/hooks/guard.py` : aucun agent ne peut commiter, pousser, fusionner, réécrire l'historique ni lire le PDF du sujet ; le garde-fou est testé dans la CI |
+  | Skill | Savoir-faire packagé, chargé seulement quand la tâche s'y prête | `/nouvelle-story` (`.claude/skills/nouvelle-story/SKILL.md`) : le workflow complet d'une fonctionnalité |
+
 - Branches : `feature/CTT-n-<sujet>` depuis `develop`, PR vers `develop` ; `main` reçoit les livraisons (tag `vX.Y.Z`).
   CI sur toutes les PR et sur `develop` et `main`. Seul le lead commite et pousse.
 - Livraison : `v1.0.0`, API non sécurisée. Non réalisée, citée en évolution : sécurisation JWT (v2.0.0).

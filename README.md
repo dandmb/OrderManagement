@@ -261,7 +261,17 @@ Le projet a été réalisé par une équipe d'agents IA, **pilotée par le candi
 | `testeur` | Fait la recette en boîte noire, par HTTP, à partir des critères d'acceptation |
 | `expert-recruteur` | Évalue le projet fini comme un recruteur, note sur 10 et recommandations |
 
-Cycle de chaque fonctionnalité : story → validation → développement → revue → arbitrage → corrections → recette →
+L'outillage des agents s'appuie sur les cinq notions de Claude Code :
+
+| Notion | Rôle | Dans ce projet |
+|---|---|---|
+| `CLAUDE.md` | Règles du projet, chargées à chaque session | Stack, conventions, architecture, sources de vérité, règles du workflow |
+| Subagents | Rôles spécialisés, chacun avec son contexte et ses outils limités | `po`, `dev`, `reviewer`, `testeur`, `expert-recruteur` (`.claude/agents/`) |
+| MCP | Outils branchés sur des services externes | Jira (tickets `CTT-n`), Confluence (documentation) |
+| Hooks et permissions | Garde-fous imposés par l'outil lui-même, pas par la bonne volonté du modèle | `.claude/settings.json` (règles `deny`) et le hook `.claude/hooks/guard.py` : aucun agent ne peut commiter, pousser, fusionner, réécrire l'historique ni lire le PDF du sujet ; le garde-fou est testé dans la CI |
+| Skill | Savoir-faire packagé, chargé seulement quand la tâche s'y prête | `/nouvelle-story` (`.claude/skills/nouvelle-story/SKILL.md`) : le workflow complet d'une fonctionnalité |
+
+Cycle de chaque fonctionnalité (skill `/nouvelle-story`) : story → validation → développement → revue → arbitrage → corrections → recette →
 validation → commit (seul le candidat commite et pousse). Suivi dans Jira (projet `CTT`), une branche et une PR par
 fonctionnalité (`develop` pour l'intégration, `main` pour les livraisons).
 
