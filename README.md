@@ -24,7 +24,14 @@ Kotlin · JVM 21 · Spring Boot 4.2 · PostgreSQL 17 · Flyway · Spring Modulit
 
 ## 1. Démarrage rapide
 
-Prérequis : Docker (et un JDK 21 seulement pour lancer l'application hors conteneur).
+Prérequis : Git, Docker (et un JDK 21 seulement pour lancer l'application hors conteneur).
+
+Récupérer le projet :
+
+```bash
+git clone https://github.com/dandmb/OrderManagement.git
+cd OrderManagement
+```
 
 **Tout en conteneurs** (le plus simple, sans JDK) :
 
