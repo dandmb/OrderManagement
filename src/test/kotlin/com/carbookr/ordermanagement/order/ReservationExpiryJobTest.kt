@@ -12,6 +12,7 @@ import com.carbookr.ordermanagement.support.TestcontainersConfiguration
 import com.carbookr.ordermanagement.support.body
 import com.carbookr.ordermanagement.support.createOrder
 import com.carbookr.ordermanagement.support.storedInstant
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -69,13 +70,16 @@ class ReservationExpiryJobTest {
 
     private lateinit var data: TestData
 
+    private lateinit var meterRegistry: SimpleMeterRegistry
+
     private lateinit var job: ReservationExpiryJob
 
     @BeforeEach
     fun setUp() {
         data = TestData(jdbc)
         clock.setTo(MutableClockConfiguration.DEFAULT_INSTANT)
-        job = ReservationExpiryJob(orderRepository, stockService, transactionTemplate, clock)
+        meterRegistry = SimpleMeterRegistry()
+        job = ReservationExpiryJob(orderRepository, stockService, transactionTemplate, clock, meterRegistry)
     }
 
     @AfterEach
@@ -226,7 +230,7 @@ class ReservationExpiryJobTest {
         assertThat(listOf(data.stockOf(productA), data.stockOf(productB), data.stockOf(productC))).containsExactly(8, 4, 4)
         val order2Before = storedOrder(order2)
         at("2026-12-15T10:30:00Z")
-        val failingJob = ReservationExpiryJob(orderRepository, StockServiceFailingFor(productB, productRepository), transactionTemplate, clock)
+        val failingJob = ReservationExpiryJob(orderRepository, StockServiceFailingFor(productB, productRepository), transactionTemplate, clock, meterRegistry)
         val beforeFirstPass = output.all.length
 
         failingJob.expireReservations()
@@ -277,7 +281,7 @@ class ReservationExpiryJobTest {
         val order2Before = storedOrder(order2)
         val order3Before = storedOrder(order3)
         at("2026-12-15T10:30:00Z")
-        val failingJob = ReservationExpiryJob(orderRepository, stockService, TransactionTemplateUnavailableFrom(2, transactionTemplate), clock)
+        val failingJob = ReservationExpiryJob(orderRepository, stockService, TransactionTemplateUnavailableFrom(2, transactionTemplate), clock, meterRegistry)
         val beforeFirstPass = output.all.length
 
         failingJob.expireReservations()
@@ -355,6 +359,26 @@ class ReservationExpiryJobTest {
         assertThat(lines).contains("from order_line").doesNotContain("for ")
         assertThat(statements.last()).startsWith("update orders set").endsWith("where id=? and version=?")
         assertThat(statements.subList(3, 5)).containsOnly("update product p1_0 set stock_quantity=(p1_0.stock_quantity+?) where p1_0.id=?")
+    }
+
+    @Test
+    fun `each pass is timed and counts the orders it expires, a pass without expired order counts none`() {
+        val customer = data.createCustomer("STANDARD")
+        val productA = data.createProduct("10.00", "0.100", stock = 10)
+        mockMvc.createOrder(customer, productA to 1)
+        at("2026-12-15T10:05:00Z")
+        mockMvc.createOrder(customer, productA to 1)
+        at("2026-12-15T10:16:00Z")
+
+        job.expireReservations()
+
+        assertThat(meterRegistry.get("orders.reservations.expired").counter().count()).isEqualTo(1.0)
+        assertThat(meterRegistry.get("orders.reservation.expiry.pass").timer().count()).isEqualTo(1)
+
+        job.expireReservations()
+
+        assertThat(meterRegistry.get("orders.reservations.expired").counter().count()).isEqualTo(1.0)
+        assertThat(meterRegistry.get("orders.reservation.expiry.pass").timer().count()).isEqualTo(2)
     }
 
     companion object {

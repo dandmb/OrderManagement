@@ -3,6 +3,8 @@ package com.carbookr.ordermanagement.shared.exception
 import com.carbookr.ordermanagement.shared.BusinessException
 import com.carbookr.ordermanagement.shared.ValidationException
 import com.carbookr.ordermanagement.shared.ValidationMessages
+import io.micrometer.core.instrument.Counter
+import io.micrometer.core.instrument.MeterRegistry
 import org.springframework.beans.TypeMismatchException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -21,7 +23,11 @@ import tools.jackson.databind.exc.MismatchedInputException
 
 /** Renders errors as `ProblemDetail` with a `code` property, without any technical detail (C11). */
 @RestControllerAdvice
-class ApiExceptionHandler : ResponseEntityExceptionHandler() {
+class ApiExceptionHandler(meterRegistry: MeterRegistry) : ResponseEntityExceptionHandler() {
+
+    private val concurrentModifications: Counter = Counter.builder("orders.concurrent.modifications")
+        .description("Version conflicts answered with a 409 CONCURRENT_MODIFICATION")
+        .register(meterRegistry)
 
     /** One invalid field of the request, rendered as `{"field": ..., "message": ...}`. */
     data class InvalidField(val field: String, val message: String)
@@ -38,6 +44,7 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
     fun handleOptimisticLockingFailure(exception: ObjectOptimisticLockingFailureException): ResponseEntity<Any> {
         logger.warn("Concurrent modification of ${exception.persistentClassName} ${exception.identifier}")
+        concurrentModifications.increment()
         return problem(
             HttpStatus.CONFLICT,
             "CONCURRENT_MODIFICATION",

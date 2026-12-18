@@ -11,6 +11,7 @@ import com.carbookr.ordermanagement.support.TestData
 import com.carbookr.ordermanagement.support.TestcontainersConfiguration
 import com.carbookr.ordermanagement.support.createOrder
 import com.jayway.jsonpath.JsonPath
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
@@ -79,7 +80,7 @@ class ReservationExpiryConcurrencyTest {
     fun setUp() {
         data = TestData(jdbc)
         clock.setTo(MutableClockConfiguration.DEFAULT_INSTANT)
-        job = ReservationExpiryJob(orderRepository, stockService, transactionTemplate, clock)
+        job = ReservationExpiryJob(orderRepository, stockService, transactionTemplate, clock, SimpleMeterRegistry())
     }
 
     @AfterEach

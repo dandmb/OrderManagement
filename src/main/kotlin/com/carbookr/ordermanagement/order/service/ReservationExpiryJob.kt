@@ -2,6 +2,9 @@ package com.carbookr.ordermanagement.order.service
 
 import com.carbookr.ordermanagement.catalog.StockService
 import com.carbookr.ordermanagement.order.repository.OrderRepository
+import io.micrometer.core.instrument.Counter
+import io.micrometer.core.instrument.MeterRegistry
+import io.micrometer.core.instrument.Timer
 import org.slf4j.LoggerFactory
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.dao.DataAccessResourceFailureException
@@ -17,6 +20,7 @@ import java.time.Instant
  * Cancels the PENDING orders whose 15-minute reservation expired and gives their stock back (A9, C17).
  * Each order is expired in its own transaction: a failure only rolls back that order (J3).
  * Enabled unless `orders.expiration.enabled=false` (disabled in tests, J7).
+ * Metrics: `orders.reservations.expired` (expired orders) and `orders.reservation.expiry.pass` (duration of a pass).
  */
 @Component
 @ConditionalOnBooleanProperty(name = ["orders.expiration.enabled"], matchIfMissing = true)
@@ -25,14 +29,25 @@ class ReservationExpiryJob(
     private val stockService: StockService,
     private val transactionTemplate: TransactionTemplate,
     private val clock: Clock,
+    meterRegistry: MeterRegistry,
 ) {
+
+    private val expiredOrders: Counter = Counter.builder("orders.reservations.expired")
+        .description("Pending orders cancelled because their stock reservation expired")
+        .register(meterRegistry)
+
+    private val passDuration: Timer = Timer.builder("orders.reservation.expiry.pass")
+        .description("Duration of a pass of the reservation expiry job")
+        .register(meterRegistry)
 
     /**
      * One pass: at most [BATCH_SIZE] expired orders, oldest deadline first (J2); the others wait for the next pass.
      * The delay runs from the end of the previous pass: passes never overlap on one instance (J1).
      */
     @Scheduled(fixedDelayString = "\${orders.expiration.fixed-delay}")
-    fun expireReservations() {
+    fun expireReservations() = passDuration.record(::expireBatch)
+
+    private fun expireBatch() {
         val now = Instant.now(clock)
         val orderIds = orderRepository.findExpiredPendingIds(now, Limit.of(BATCH_SIZE))
         var expiredCount = 0
@@ -49,6 +64,7 @@ class ReservationExpiryJob(
                 logger.error("Reservation expiry: order {} could not be expired", orderId, exception)
             }
         }
+        expiredOrders.increment(expiredCount.toDouble())
         if (expiredCount > 0) logger.info("Reservation expiry: {} order(s) cancelled and their stock released", expiredCount)
     }
 
