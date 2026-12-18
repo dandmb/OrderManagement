@@ -24,11 +24,20 @@ Kotlin · JVM 21 · Spring Boot 4.2 · PostgreSQL 17 · Flyway · Spring Modulit
 
 ## 1. Démarrage rapide
 
-Prérequis : JDK 21 et Docker.
+Prérequis : Docker (et un JDK 21 seulement pour lancer l'application hors conteneur).
+
+**Tout en conteneurs** (le plus simple, sans JDK) :
+
+```bash
+cp .env.example .env                          # une seule fois, à l'installation
+docker compose --profile app up -d --build    # PostgreSQL 17 + pgAdmin + l'application (port 8080)
+```
+
+**Ou l'application lancée depuis les sources** :
 
 ```bash
 cp .env.example .env          # une seule fois, à l'installation
-docker compose up -d          # PostgreSQL 17 + pgAdmin
+docker compose up -d          # PostgreSQL 17 + pgAdmin seulement
 ./gradlew bootRun             # profil dev par défaut, port 8080
 ```
 
@@ -36,17 +45,20 @@ docker compose up -d          # PostgreSQL 17 + pgAdmin
 |---|---|
 | Swagger UI | http://localhost:8080/swagger-ui.html |
 | Santé | http://localhost:8080/actuator/health |
+| Métriques (Prometheus) | http://localhost:8080/actuator/prometheus |
+| Version du build | http://localhost:8080/actuator/info |
 | pgAdmin | http://localhost:5050 (identifiants dans `.env`) |
 | Collection Postman | [`docs/postman/order-management.postman_collection.json`](docs/postman/order-management.postman_collection.json) |
 
-Données de départ (migration V2) : trois clients, un par statut (1 `STANDARD`, 2 `PREMIUM`, 3 `VIP`),
-et cinq produits (le produit 5 n'a que 2 unités en stock, pour tester le refus).
+Données de démonstration (profil `dev` uniquement) : trois clients, un par statut (1 `STANDARD`, 2 `PREMIUM`,
+3 `VIP`), et cinq produits (le produit 5 n'a que 2 unités en stock, pour tester le refus).
 
 ```bash
 ./gradlew build               # tests (Docker requis pour Testcontainers) + seuil de couverture
 ```
 
-Profil `prod` : base fournie par `DB_URL`, `DB_USER` et `DB_PASSWORD` ; Swagger désactivé.
+Profil `prod` : base fournie par `DB_URL`, `DB_USER` et `DB_PASSWORD` ; Swagger désactivé ; aucune donnée de
+démonstration.
 
 ## 2. API
 
@@ -66,18 +78,23 @@ POST /orders
   "lines": [ { "productId": 3, "quantity": 2 }, { "productId": 1, "quantity": 1 } ] }
 ```
 
+Le contrat complet (codes de succès, erreurs possibles de chaque route, schémas) est décrit dans Swagger UI.
 Les erreurs sont des `ProblemDetail` (RFC 9457) avec un `code` stable, la liste des champs en cause
 (`errors`) pour les erreurs de validation, et jamais de détail technique :
 
 | Statut | `code` | Cas |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | Requête invalide (toutes les erreurs listées d'un coup) |
+| 400 | `VALIDATION_ERROR` | Requête ou identifiant d'URL invalide |
 | 404 | `ORDER_NOT_FOUND`, `CUSTOMER_NOT_FOUND` | Ressource de l'URL inconnue |
 | 422 | `UNKNOWN_CUSTOMER`, `UNKNOWN_PRODUCT` | Référence inconnue dans le corps de la requête |
 | 409 | `INSUFFICIENT_STOCK` | Stock insuffisant sur une ligne : toute la commande est refusée |
 | 409 | `RESERVATION_EXPIRED` | Confirmation après les 15 minutes |
 | 409 | `CANCELLATION_WINDOW_EXPIRED` | Annulation après 24 heures |
 | 409 | `INVALID_ORDER_STATUS` | Transition interdite (ex. confirmer une commande annulée) |
+
+Les erreurs de validation des champs sont toutes listées dans la même réponse. Une valeur que le JSON ne permet pas
+de lire (type erroné, zone inconnue) est en revanche signalée seule. Les identifiants d'URL sont lus strictement sur
+toutes les routes : `0x10`, `#10` ou une valeur entourée d'espaces sont refusés.
 
 ## 3. Règles métier
 
@@ -116,7 +133,8 @@ flowchart LR
 - Le calcul des prix (`order/pricing`) est en Kotlin pur, sans Spring ni JPA.
 - Les transitions d'état sont dans l'entité `Order` (`confirm`, `cancel`, `expire`) : chaque méthode vérifie ses
   règles **avant** toute modification et lève une exception métier ; les services font quelques lignes.
-- Les erreurs sont traduites à un seul endroit (`ApiExceptionHandler`) ; les contrôleurs n'en gèrent aucune.
+- Les exceptions métier ne connaissent pas HTTP : elles portent un code, et `ApiExceptionHandler` les traduit à un seul
+  endroit (code → statut) ; les contrôleurs ne gèrent aucune erreur.
 - Le temps passe toujours par une `Clock` injectée ; les tests la pilotent (`MutableClock`).
 
 Choix écartés et pourquoi : architecture hexagonale et classes « façade » (sur-ingénierie pour quatre modules),
@@ -200,10 +218,14 @@ Chacun de ces cas a un test déterministe (transactions entrelacées dans un ord
 
 ## 7. Qualité
 
-- **433 tests** : unitaires (calcul des prix, transitions d'`Order`), API avec PostgreSQL réel (Testcontainers),
-  concurrence, nombre de requêtes SQL par route (absence de N+1), frontières Modulith.
-- **Couverture** : 96,6 % des lignes, 84,1 % des branches. Le build échoue sous 90 % des lignes ou 80 % des branches.
-- **CI** GitHub Actions sur chaque PR et sur `develop` et `main` : build, tests, seuil de couverture, rapports publiés.
+- **460 tests** : unitaires (calcul des prix, transitions d'`Order`), API avec PostgreSQL réel (Testcontainers),
+  concurrence, nombre de requêtes SQL par route (absence de N+1), frontières Modulith, contrat OpenAPI, métriques,
+  et un test dédié qui garantit que les deux règles cachées du sujet ne sont pas appliquées.
+- **Couverture** : 97 % des lignes, 85 % des branches. Le build échoue sous 90 % des lignes ou 80 % des branches.
+- **CI** GitHub Actions sur chaque PR et sur `develop` et `main` : build, tests, seuil de couverture, rapports publiés ;
+  Dependabot propose chaque semaine les mises à jour des dépendances.
+- **Observabilité** : `/actuator/health`, `/actuator/info` (version du build) et `/actuator/prometheus`, avec des
+  métriques métier (commandes expirées par le job, durée d'un passage du job, conflits de version).
 - **TDD** : chaque comportement a d'abord eu son test en échec, tracé dans le journal des agents.
 - **Recette** : chaque fonctionnalité a été vérifiée en boîte noire par HTTP ([`docs/recette/`](docs/recette/)),
   et la collection Postman est rejouée à chaque fonctionnalité.
@@ -219,10 +241,11 @@ Limites connues, assumées :
 - Il n'y a pas de délai maximal d'attente du verrou d'une commande : une transaction anormalement longue ferait
   attendre les requêtes concurrentes sur la même commande.
 - Le plancher « total jamais négatif » est inatteignable avec les règles visibles ; il est conservé par prudence.
+- L'API n'est pas sécurisée (v1.0.0) : les routes et `/actuator/prometheus` sont accessibles sans authentification.
 
 Évolutions possibles, non réalisées par choix de périmètre :
 - Sécurisation de l'API par JWT, avec un rôle administrateur pour gérer les produits (prévue comme v2.0.0).
-- Image Docker et livraison continue à la fusion vers `main`.
+- Livraison continue : publication automatique de l'image Docker à la fusion vers `main`.
 - Tri paramétrable de la liste des commandes (seul le tri par date décroissante est proposé).
 
 ## 9. Démarche : un projet piloté avec une équipe d'agents IA
@@ -247,17 +270,23 @@ Le candidat a régulièrement **remis en cause les propositions de l'IA**, par e
 - la confirmation tardive qui annulait la commande et rendait le stock au prix d'une mécanique transactionnelle
   complexe : simplifiée en un refus sans écriture, le job s'en chargeant (environ 250 lignes retirées) ;
 - le verrouillage optimiste proposé par l'IA : remplacé par la règle « le premier qui lit verrouille » ;
-- l'échéance conservée sur une commande annulée, une remise de 100 lignes d'erreurs au README plutôt qu'une
-  correction, des façades entre modules, la branche `develop` absente du flux initial…
+- l'échéance conservée sur une commande annulée, un risque que l'IA proposait de documenter plutôt que de le
+  corriger, des façades entre modules, la branche `develop` absente du flux initial…
+
+En fin de projet, un agent `expert-recruteur` a évalué le projet comme le ferait un recruteur
+([`docs/evaluation-expert.md`](docs/evaluation-expert.md)) ; le candidat a choisi de corriger **toutes** ses
+recommandations avant la livraison.
 
 Toutes ces discussions et décisions sont tracées dans le [journal des agents](docs/journal-agents.md)
 (partie 2 : propositions et décisions ; partie 3 : remises en cause des choix de l'IA).
 
 | Document | Contenu |
 |---|---|
-| [`docs/decisions.md`](docs/decisions.md) | Règles métier tranchées, choix techniques, codes d'erreur, limites |
+| [`docs/decisions.md`](docs/decisions.md) | Décisions en vigueur : règles métier, API, concurrence, choix techniques, limites |
+| [`docs/historique-decisions.md`](docs/historique-decisions.md) | Historique complet des décisions et de leurs révisions |
 | [`docs/stories/`](docs/stories/) | Stories et critères d'acceptation |
 | [`docs/recette/`](docs/recette/) | Rapports de recette |
 | [`docs/journal-agents.md`](docs/journal-agents.md) | Interventions des agents et décisions du candidat |
 | [`docs/audit-simplification.md`](docs/audit-simplification.md) | Audit de simplicité de fin de projet |
+| [`docs/evaluation-expert.md`](docs/evaluation-expert.md) | Évaluation du projet par l'agent expert-recruteur |
 | [`CLAUDE.md`](CLAUDE.md), [`.claude/agents/`](.claude/agents/) | Règles du projet et définition des agents |
