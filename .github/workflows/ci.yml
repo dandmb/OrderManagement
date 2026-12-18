@@ -33,6 +33,10 @@ jobs:
       - name: Build and test
         run: ./gradlew build
 
+      # The image is built (not published) to catch a broken Dockerfile before a delivery.
+      - name: Build Docker image
+        run: docker build --tag order-management:ci .
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7

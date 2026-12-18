@@ -221,7 +221,7 @@ Chacun de ces cas a un test déterministe (transactions entrelacées dans un ord
 - **460 tests** : unitaires (calcul des prix, transitions d'`Order`), API avec PostgreSQL réel (Testcontainers),
   concurrence, nombre de requêtes SQL par route (absence de N+1), frontières Modulith, contrat OpenAPI, métriques,
   et un test dédié qui garantit que les deux règles cachées du sujet ne sont pas appliquées.
-- **Couverture** : 97 % des lignes, 85 % des branches. Le build échoue sous 90 % des lignes ou 80 % des branches.
+- **Couverture** : 97 % des lignes, 84 % des branches. Le build échoue sous 90 % des lignes ou 80 % des branches.
 - **CI** GitHub Actions sur chaque PR et sur `develop` et `main` : build, tests, seuil de couverture, rapports publiés ;
   Dependabot propose chaque semaine les mises à jour des dépendances.
 - **Observabilité** : `/actuator/health`, `/actuator/info` (version du build) et `/actuator/prometheus`, avec des
@@ -241,6 +241,8 @@ Limites connues, assumées :
 - Il n'y a pas de délai maximal d'attente du verrou d'une commande : une transaction anormalement longue ferait
   attendre les requêtes concurrentes sur la même commande.
 - Le plancher « total jamais négatif » est inatteignable avec les règles visibles ; il est conservé par prudence.
+- Les données de démonstration ont été déplacées dans `db/dev` (profil `dev` seulement) : une base de production qui
+  les aurait déjà reçues échouerait à la validation Flyway. Aucun environnement de ce type n'existe.
 - L'API n'est pas sécurisée (v1.0.0) : les routes et `/actuator/prometheus` sont accessibles sans authentification.
 
 Évolutions possibles, non réalisées par choix de périmètre :
