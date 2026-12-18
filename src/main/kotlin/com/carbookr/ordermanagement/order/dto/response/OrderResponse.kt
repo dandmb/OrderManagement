@@ -1,12 +1,12 @@
-package com.carbookr.ordermanagement.order.dto
+package com.carbookr.ordermanagement.order.dto.response
 
 import com.carbookr.ordermanagement.customer.CustomerStatus
-import com.carbookr.ordermanagement.order.entity.CancellationReason
 import com.carbookr.ordermanagement.order.entity.Order
 import com.carbookr.ordermanagement.order.entity.OrderLine
-import com.carbookr.ordermanagement.order.entity.OrderStatus
+import com.carbookr.ordermanagement.order.enums.CancellationReason
+import com.carbookr.ordermanagement.order.enums.OrderStatus
+import com.carbookr.ordermanagement.order.enums.ShippingZone
 import com.carbookr.ordermanagement.order.pricing.PriceBreakdown
-import com.carbookr.ordermanagement.order.pricing.ShippingZone
 import java.math.BigDecimal
 import java.time.Instant
 

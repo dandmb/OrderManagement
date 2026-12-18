@@ -2,9 +2,9 @@ package com.carbookr.ordermanagement.order.service
 
 import com.carbookr.ordermanagement.catalog.StockService
 import com.carbookr.ordermanagement.customer.CustomerService
-import com.carbookr.ordermanagement.order.dto.CreateOrderRequest
-import com.carbookr.ordermanagement.order.dto.OrderPageResponse
-import com.carbookr.ordermanagement.order.dto.OrderResponse
+import com.carbookr.ordermanagement.order.dto.request.CreateOrderRequest
+import com.carbookr.ordermanagement.order.dto.response.OrderPageResponse
+import com.carbookr.ordermanagement.order.dto.response.OrderResponse
 import com.carbookr.ordermanagement.order.entity.Order
 import com.carbookr.ordermanagement.order.entity.OrderLine
 import com.carbookr.ordermanagement.order.exception.CustomerNotFoundException

@@ -26,7 +26,9 @@ Flyway, JUnit 5 + AssertJ, Testcontainers, Actuator, springdoc-openapi. CI GitHu
 
 ## Architecture
 Monolithe orienté domaine, vérifié par Spring Modulith. Modules : `order`, `catalog`, `customer`, `shared`
-(paquet racine `com.carbookr.ordermanagement`), avec des sous-paquets `controller/ dto/ entity/ repository/ service/`.
+(paquet racine `com.carbookr.ordermanagement`). Chaque classe est dans le sous-paquet de son rôle : `controller/`,
+`dto/request/`, `dto/response/`, `entity/`, `enums/`, `exception/`, `job/` (tâches planifiées), `repository/`,
+`service/`, `util/` (helpers), `validation/` (validateurs Bean Validation), `pricing/` (calcul des prix, Kotlin pur).
 L'API publique d'un module est à la RACINE de son paquet (ex. `catalog/StockService.kt`,
 `customer/CustomerService.kt`) ; ses sous-paquets sont internes. Un module n'utilise jamais les entités
 ni les repositories d'un autre : il reçoit des DTO. `order` dépend de `catalog` et `customer`, jamais l'inverse.

@@ -92,7 +92,8 @@ correspondance code → statut HTTP.
 - **Monolithe orienté domaine**, frontières vérifiées par Spring Modulith (`ApplicationModules.verify()`) :
 
   ```
-  order/     controller/ dto/ entity/ repository/ service/ exception/ pricing/ (Kotlin pur)
+  order/     controller/ dto/request/ dto/response/ entity/ enums/ exception/ job/ repository/ service/
+             util/ validation/ pricing/ (Kotlin pur)
   catalog/   StockService, ProductSnapshot, InsufficientStockException   ← API publique
              entity/ repository/                                          ← internes
   customer/  CustomerService, CustomerStatus                              ← API publique
@@ -100,6 +101,12 @@ correspondance code → statut HTTP.
   shared/    BusinessException, ValidationException, ValidationMessages  ← API publique
              config/ exception/
   ```
+- Rangement par rôle : chaque classe est dans le sous-paquet de son rôle (requêtes et réponses séparées, helpers
+  dans `util/`, validateurs dans `validation/`, tâche planifiée dans `job/`, énumérations de la commande dans
+  `enums/`). Exception voulue : ce qu'un autre module utilise (service, DTO, énumération, exception) reste à la
+  racine de son module, seule partie visible de l'extérieur pour Spring Modulith ; `CustomerStatus` et
+  `ProductSnapshot` y restent donc. `order/pricing/Amounts.kt` (arrondi des montants) reste dans `pricing/`, le seul
+  code qui l'utilise.
 
   L'API publique d'un module est à la racine de son paquet ; `order` dépend de `catalog` et `customer`, jamais
   l'inverse, et ne voit jamais leurs entités. Écartés : architecture hexagonale, façades dédiées, événements entre modules.

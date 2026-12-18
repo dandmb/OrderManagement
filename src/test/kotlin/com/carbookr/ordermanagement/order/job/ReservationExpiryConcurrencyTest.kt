@@ -1,10 +1,10 @@
-package com.carbookr.ordermanagement.order
+package com.carbookr.ordermanagement.order.job
 
 import com.carbookr.ordermanagement.catalog.StockService
-import com.carbookr.ordermanagement.order.entity.OrderStatus
+import com.carbookr.ordermanagement.order.enums.OrderStatus
+import com.carbookr.ordermanagement.order.job.ReservationExpiryJob
 import com.carbookr.ordermanagement.order.repository.OrderRepository
 import com.carbookr.ordermanagement.order.service.OrderService
-import com.carbookr.ordermanagement.order.service.ReservationExpiryJob
 import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.TestData

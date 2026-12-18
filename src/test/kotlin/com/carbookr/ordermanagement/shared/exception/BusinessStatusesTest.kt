@@ -1,7 +1,7 @@
 package com.carbookr.ordermanagement.shared.exception
 
 import com.carbookr.ordermanagement.catalog.InsufficientStockException
-import com.carbookr.ordermanagement.order.entity.OrderStatus
+import com.carbookr.ordermanagement.order.enums.OrderStatus
 import com.carbookr.ordermanagement.order.exception.CancellationWindowExpiredException
 import com.carbookr.ordermanagement.order.exception.CustomerNotFoundException
 import com.carbookr.ordermanagement.order.exception.InvalidOrderStatusException

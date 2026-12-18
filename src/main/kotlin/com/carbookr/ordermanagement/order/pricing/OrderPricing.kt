@@ -1,6 +1,7 @@
 package com.carbookr.ordermanagement.order.pricing
 
 import com.carbookr.ordermanagement.customer.CustomerStatus
+import com.carbookr.ordermanagement.order.enums.ShippingZone
 
 /** Single entry point of the order amount calculation. Pure and deterministic. */
 object OrderPricing {

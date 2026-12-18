@@ -1,9 +1,9 @@
 package com.carbookr.ordermanagement.order.controller
 
-import com.carbookr.ordermanagement.order.dto.CreateOrderRequest
-import com.carbookr.ordermanagement.order.dto.OrderResponse
-import com.carbookr.ordermanagement.order.dto.parsePathId
+import com.carbookr.ordermanagement.order.dto.request.CreateOrderRequest
+import com.carbookr.ordermanagement.order.dto.response.OrderResponse
 import com.carbookr.ordermanagement.order.service.OrderService
+import com.carbookr.ordermanagement.order.util.parsePathId
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.headers.Header

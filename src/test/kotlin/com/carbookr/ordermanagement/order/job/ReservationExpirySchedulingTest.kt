@@ -1,7 +1,7 @@
-package com.carbookr.ordermanagement.order
+package com.carbookr.ordermanagement.order.job
 
 import com.carbookr.ordermanagement.Application
-import com.carbookr.ordermanagement.order.service.ReservationExpiryJob
+import com.carbookr.ordermanagement.order.job.ReservationExpiryJob
 import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration
 import com.carbookr.ordermanagement.support.TestData

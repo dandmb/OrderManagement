@@ -1,7 +1,7 @@
 package com.carbookr.ordermanagement.order
 
-import com.carbookr.ordermanagement.order.entity.CancellationReason
-import com.carbookr.ordermanagement.order.entity.OrderStatus
+import com.carbookr.ordermanagement.order.enums.CancellationReason
+import com.carbookr.ordermanagement.order.enums.OrderStatus
 import com.carbookr.ordermanagement.order.repository.OrderRepository
 import com.carbookr.ordermanagement.order.service.OrderService
 import com.carbookr.ordermanagement.support.MutableClock

@@ -1,6 +1,6 @@
 package com.carbookr.ordermanagement.order
 
-import com.carbookr.ordermanagement.order.entity.OrderStatus
+import com.carbookr.ordermanagement.order.enums.OrderStatus
 import com.carbookr.ordermanagement.order.service.OrderService
 import com.carbookr.ordermanagement.support.MutableClock
 import com.carbookr.ordermanagement.support.MutableClockConfiguration

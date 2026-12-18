@@ -1,12 +1,14 @@
 package com.carbookr.ordermanagement.order.entity
 
 import com.carbookr.ordermanagement.customer.CustomerStatus
+import com.carbookr.ordermanagement.order.enums.CancellationReason
+import com.carbookr.ordermanagement.order.enums.OrderStatus
+import com.carbookr.ordermanagement.order.enums.ShippingZone
 import com.carbookr.ordermanagement.order.exception.CancellationWindowExpiredException
 import com.carbookr.ordermanagement.order.exception.InvalidOrderStatusException
 import com.carbookr.ordermanagement.order.exception.ReservationExpiredException
 import com.carbookr.ordermanagement.order.pricing.OrderPricing
 import com.carbookr.ordermanagement.order.pricing.PriceBreakdown
-import com.carbookr.ordermanagement.order.pricing.ShippingZone
 import jakarta.persistence.CascadeType
 import jakarta.persistence.Column
 import jakarta.persistence.Entity

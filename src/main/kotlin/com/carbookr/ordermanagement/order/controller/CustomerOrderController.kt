@@ -1,7 +1,7 @@
 package com.carbookr.ordermanagement.order.controller
 
-import com.carbookr.ordermanagement.order.dto.CustomerOrdersQuery
-import com.carbookr.ordermanagement.order.dto.OrderPageResponse
+import com.carbookr.ordermanagement.order.dto.request.CustomerOrdersQuery
+import com.carbookr.ordermanagement.order.dto.response.OrderPageResponse
 import com.carbookr.ordermanagement.order.service.OrderService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
