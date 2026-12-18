@@ -107,7 +107,7 @@ Aucune. Note : le coût SQL d'un **refus** (CA1 à CA4) n'est pas fixé par C20 
 
 ## Rapport au lead
 
-- Fichier : `/Users/bizwa_dan/Documents/carbookr-test-technique/docs/stories/CTT-19-verrou-annulation.md`, 6 critères (CA1 à CA6).
+- Fichier : `docs/stories/CTT-19-verrou-annulation.md`, 6 critères (CA1 à CA6).
 - CA1 deux annulations, CA2 confirmation première, CA3 annulation première, CA4 job/annulation (a et b fusionnés), CA5 SQL 3 + n (5 puis 4), CA6 `@Version`.
 - Regroupement job/annulation dans CA4 pour respecter le plafond de 6 ; non-régression CTT-11 en section 5.
 - Questions ouvertes : aucune (coût SQL d'un refus non assertionné). Aucune règle inventée, aucun code.

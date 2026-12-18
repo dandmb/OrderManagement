@@ -6,7 +6,7 @@ Branche `feature/CTT-11-annulation-commande`. Sources des attendus : story CTT-1
 
 ## Méthode et limites
 
-- Recette en boîte noire par appels HTTP sur le jar déjà construit (`build/libs/order-management-0.0.1-SNAPSHOT.jar`), lancé sur le port 8081 (le port 8080 n'a pas été touché, aucun build relancé), base PostgreSQL locale existante, puis arrêté (`pkill`, port 8081 libéré). Scripts rejouables : `/private/tmp/claude-501/s/214999009065/scratchpad/recette11.py` (56 contrôles exécutés) et `list11.py` (cohérence GET / liste).
+- Recette en boîte noire par appels HTTP sur le jar déjà construit (`build/libs/order-management-0.0.1-SNAPSHOT.jar`), lancé sur le port 8081 (le port 8080 n'a pas été touché, aucun build relancé), base PostgreSQL locale existante, puis arrêté (`pkill`, port 8081 libéré). Scripts rejouables : `<dossier temporaire>` (56 contrôles exécutés) et `list11.py` (cohérence GET / liste).
 - Jeux de données : clients 1 (STANDARD) et 2 (PREMIUM), produits 1 et 3 ; commandes ids 149 à 201 toutes créées par `POST /orders` (49 annulées ou refusées selon le cas, voir bilan).
 - **Horloge réelle** (jar sans `MutableClock`). Seule préparation de données : `UPDATE orders SET created_at = created_at - <durée>, reservation_expires_at = reservation_expires_at - <durée>` sur des commandes créées par la recette. Aucune modification de statut ni de stock en base ; stock lu en lecture seule. Commandes vieillies : 151 (23 h 59), 152 (24 h), 153 (24 h, CONFIRMED : échéance null donc seule `created_at` bouge), 154 (25 h), 155 (20 min), 156 (25 h, déjà annulée), 161 (30 min, déjà annulée).
 - « Rien écrit » vérifié par : base (statut, raison, échéance, `version`), `GET` avant/après (texte identique) et stock.
@@ -62,4 +62,4 @@ Branche `feature/CTT-11-annulation-commande`. Sources des attendus : story CTT-1
 - Frontières à la microseconde (23 h 59 min 59,999999 s, 24 h pile) non vérifiables sur le jar : testées à 23 h 59 et 24 h + quelques secondes.
 - Préparation de données : `created_at` et `reservation_expires_at` reculés sur les commandes 151 à 156 et 161 seulement ; aucun statut ni stock modifié.
 - Jar arrêté, port 8081 libéré ; `./gradlew test` non lancé (aucun test écrit dans `src/test` pour cette recette).
-- Rapport : `/Users/bizwa_dan/Documents/carbookr-test-technique/docs/recette/CTT-11-annulation-commande.md`.
+- Rapport : `docs/recette/CTT-11-annulation-commande.md`.

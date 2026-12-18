@@ -10,7 +10,7 @@ Branche `feature/CTT-17-expiration-reservations`. Sources des attendus : story C
 - Deux lancements : `--orders.expiration.fixed-delay=PT5S` (tous les scénarios sauf CA10 par défaut), puis le jar sans option (délai par défaut). Jar arrêté à la fin (`pkill`, port 8081 libéré).
 - **Horloge réelle** (pas de `MutableClock` sur le jar). Seule préparation de données : `UPDATE orders SET created_at = …, reservation_expires_at = …` sur des commandes créées par la recette via `POST /orders` (ids 203 à 693, 491 commandes). Deux formes : recul de `created_at` et de l'échéance d'une même durée ; et, pour la course job / confirmation (cas « Course »), recalage de l'échéance à `now() + 3 s + 0,1 s × k` avec `created_at` = échéance − 15 min (même couple de colonnes, pour obtenir des échéances étalées après la création). Aucune écriture de statut ni de stock en base.
 - Un `GET` après vieillissement renvoie le `createdAt` vieilli : le `detail` de `RESERVATION_EXPIRED` est donc comparé à ce `createdAt` + 15 min.
-- Scripts rejouables (répertoire de travail de session) : `/private/tmp/claude-501/s/214999009065/scratchpad/` : `common17.py`, `r17a.py` (CA1, CA2, CA3, CA6, logs), `r17b.py`, `r17c.py` et `r17d.py` (CA4), `r17e.py` et `r17f.py` (rafale), `r17g.py` (CA10). Journaux : `app17-5s.log`, `app17def.log`.
+- Scripts rejouables (répertoire de travail de session) : `<dossier temporaire>` : `common17.py`, `r17a.py` (CA1, CA2, CA3, CA6, logs), `r17b.py`, `r17c.py` et `r17d.py` (CA4), `r17e.py` et `r17f.py` (rafale), `r17g.py` (CA10). Journaux : `app17-5s.log`, `app17def.log`.
 - Aucun code corrigé, aucun commit, aucun test écrit dans `src/test` (recette sur le jar), `./gradlew test` non lancé.
 
 ## Résultats par critère
@@ -59,4 +59,4 @@ Critères observables en boîte noire : CA1, CA2 (hors microseconde), CA3, CA4, 
 - Rafale : 240 confirmations à ±0,5 s de l'échéance + 40 pendant le job : 0 x 500, un seul gagnant, stock 301 attendu = 301.
 - Préparation de données : `created_at` et échéance recalés sur mes seules commandes (203 à 693) ; aucun statut ni stock écrit.
 - Jar arrêté, port 8081 libéré ; `./gradlew test` non lancé (aucun test ajouté, build interdit).
-- Rapport : `/Users/bizwa_dan/Documents/carbookr-test-technique/docs/recette/CTT-17-expiration-reservations.md`.
+- Rapport : `docs/recette/CTT-17-expiration-reservations.md`.

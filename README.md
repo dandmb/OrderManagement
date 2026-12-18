@@ -24,7 +24,14 @@ Kotlin · JVM 21 · Spring Boot 4.2 · PostgreSQL 17 · Flyway · Spring Modulit
 
 ## 1. Démarrage rapide
 
-Prérequis : Docker (et un JDK 21 seulement pour lancer l'application hors conteneur).
+Prérequis : Git, Docker (et un JDK 21 seulement pour lancer l'application hors conteneur).
+
+Récupérer le projet :
+
+```bash
+git clone https://github.com/dandmb/OrderManagement.git
+cd OrderManagement
+```
 
 **Tout en conteneurs** (le plus simple, sans JDK) :
 
@@ -287,7 +294,7 @@ Le projet a été réalisé par une équipe d'agents IA, **pilotée par le candi
 | `testeur` | Fait la recette en boîte noire, par HTTP, à partir des critères d'acceptation |
 | `expert-recruteur` | Évalue le projet fini comme un recruteur, note sur 10 et recommandations |
 
-L'outillage des agents s'appuie sur les cinq notions de Claude Code :
+L'outillage des agents s'appuie sur les cinq notions de l'outil IA :
 
 | Notion | Rôle | Dans ce projet |
 |---|---|---|
@@ -327,4 +334,5 @@ Toutes ces discussions et décisions sont tracées dans le [journal des agents](
 | [`docs/audit-simplification.md`](docs/audit-simplification.md) | Audit de simplicité de fin de projet |
 | [`docs/evaluation-expert.md`](docs/evaluation-expert.md) | Évaluation du projet par l'agent expert-recruteur |
 | [`CHANGELOG.md`](CHANGELOG.md) | Notes de version (v1.0.0) |
+| [`docs/conversation/`](docs/conversation/README.md) | Historique complet des conversations avec les agents (export masqué) |
 | [`CLAUDE.md`](CLAUDE.md), [`.claude/agents/`](.claude/agents/) | Règles du projet et définition des agents |

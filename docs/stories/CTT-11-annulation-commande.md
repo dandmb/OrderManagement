@@ -152,7 +152,7 @@ Aucune. Les points qui auraient pu en faire naître sont tranchés par C16 (L2 v
 
 ## Rapport au lead
 
-- Fichier produit : `/Users/bizwa_dan/Documents/carbookr-test-technique/docs/stories/CTT-11-annulation-commande.md`.
+- Fichier produit : `docs/stories/CTT-11-annulation-commande.md`.
 - 9 critères d'acceptation (CA1 à CA9) : PENDING multi-produits, CONFIRMED, fenêtre 24 h (23 h 59 min 59,999999 s / 24 h pile, PENDING et CONFIRMED), PENDING échue (L4), déjà CANCELLED (avant fenêtre), URL / 405, CA8 de CTT-10 rejoué, 2 cas de concurrence.
 - Stock exact avant/après et calculs détaillés dans chaque critère ; messages `detail` exacts (L6) et propriétés `orderId` / `currentStatus` vérifiés.
 - Cas déjà CANCELLED / `RESERVATION_EXPIRED` produit par donnée de test en base (le job relève de CTT-17).

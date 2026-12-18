@@ -166,7 +166,7 @@ Questions restantes :
 
 ## Rapport au lead
 
-- Fichier mis à jour : `/Users/bizwa_dan/Documents/carbookr-test-technique/docs/stories/CTT-16-liste-commandes-client.md` (révision 2, pagination).
+- Fichier mis à jour : `docs/stories/CTT-16-liste-commandes-client.md` (révision 2, pagination).
 - 11 critères (CA1 à CA11). Modifiés : CA1 (enveloppe, tri piégé sur deux pages), CA2 (départage à la frontière de page), CA3, CA4 (enveloppe), CA8 (404 quelle que soit la page), CA9 (400 id et priorité), CA10, CA11 (SQL ≤ 4, `LIMIT`, pas de pagination en mémoire). Ajoutés : CA5 (21 commandes : 20 + 1, totaux 21/2), CA6 (bornes `size` 1/21/100, page au-delà), CA7 (paramètres invalides). L'ancien critère « sans pagination » est supprimé.
 - Section 3 « Décisions de pagination proposées » (P1 à P7) à valider ; la décision C14 n'existe pas encore dans `decisions.md`.
 - Q1 marquée remplacée ; Q2, Q3, Q5, Q6 tranchées ; Q4 devient P7.

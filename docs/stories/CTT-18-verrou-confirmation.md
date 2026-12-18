@@ -100,7 +100,7 @@ Aucune. Note : le coût SQL d'un **refus** (CA1 à CA3, CA5) n'est pas fixé par
 
 ## Rapport au lead
 
-- Fichier produit : `/Users/bizwa_dan/Documents/carbookr-test-technique/docs/stories/CTT-18-verrou-confirmation.md`.
+- Fichier produit : `docs/stories/CTT-18-verrou-confirmation.md`.
 - 6 critères (CA1 à CA6) : 2 confirmations (200 puis 409 `INVALID_ORDER_STATUS`), verrou tenu puis état modifié vu, job premier (409 `RESERVATION_EXPIRED`), confirmation première (job saute), régression CTT-10, 3 requêtes SQL avec `for no key update`.
 - Ordre forcé par transactions entrelacées, stocks et `version` calculés ; CA1 à CA4 remplacent CA13 (CTT-10) et CA8 (CTT-17).
 - Seuils 100 / 150, poids et 24 h déclarés non applicables ; annulation hors périmètre (CTT-19).
