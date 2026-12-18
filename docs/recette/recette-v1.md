@@ -1,13 +1,13 @@
 # Recette v1 : non-régression de bout en bout (2026-12-18)
 
-Code recetté : `develop` à jour (f7a4598), branche `feature/CTT-26-recette-finale`, jar `build/libs/order-management-0.0.1-SNAPSHOT.jar` (build du 2026-12-18T13:02:46Z).
+Code recetté : `develop` à jour (f7a4598), branche `feature/CTT-26-recette-finale`, jar `build/libs/order-management-1.0.0.jar` (build du 2026-12-18T13:02:46Z).
 Sources des attendus : `docs/decisions.md`, `docs/sujet-regles-visibles.md`, `docs/stories/*.md` (jamais `src/main`, jamais le PDF du sujet).
 
 **Verdict : 183 cas du script, 182 PASS, 0 FAIL, 1 SKIP (non réalisable en boîte noire). Collection Postman : 33 assertions, 33 PASS. Aucune anomalie du code.**
 
 ## Exécution
 
-- Application lancée par le testeur : `java -jar build/libs/order-management-0.0.1-SNAPSHOT.jar --server.port=8081 --spring.profiles.active=dev` (JDK 21), base PostgreSQL du compose déjà démarrée (données de démonstration : clients 1 STANDARD, 2 PREMIUM, 3 VIP ; produits 1 à 5). Arrêtée à la fin (port 8081 libéré).
+- Application lancée par le testeur : `java -jar build/libs/order-management-1.0.0.jar --server.port=8081 --spring.profiles.active=dev` (JDK 21), base PostgreSQL du compose déjà démarrée (données de démonstration : clients 1 STANDARD, 2 PREMIUM, 3 VIP ; produits 1 à 5). Arrêtée à la fin (port 8081 libéré).
 - Script : `docs/recette/scripts/recette-v1.py` (Python 3, bibliothèque standard, une ligne `PASS` / `FAIL` / `SKIP` par cas, code de sortie 1 si un cas échoue, 2 si l'application est injoignable). Durée : environ 50 s.
 - Exécuté deux fois de suite (rejouable) : mêmes résultats, 250 commandes créées par exécution.
 - Le script a été vérifié capable d'échouer : une copie avec trois attendus volontairement faux (un montant, un code d'erreur, le délai d'attente du job) a produit 3 `FAIL` et le code de sortie 1.
@@ -18,7 +18,7 @@ Sources des attendus : `docs/decisions.md`, `docs/sujet-regles-visibles.md`, `do
 # 1. base et application (profil dev, par défaut)
 docker compose up -d
 JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-21.jdk/Contents/Home \
-  $JAVA_HOME/bin/java -jar build/libs/order-management-0.0.1-SNAPSHOT.jar --server.port=8081
+  $JAVA_HOME/bin/java -jar build/libs/order-management-1.0.0.jar --server.port=8081
 
 # 2. script de non-régression (options : --base-url, --db-container, --no-db, --job-timeout)
 python3 -I docs/recette/scripts/recette-v1.py --base-url http://localhost:8081
@@ -50,7 +50,7 @@ Le conteneur PostgreSQL est détecté par `docker ps` (nom contenant `postgres`)
 | CTT-17 expiration | 1 (agrégé, 20 contrôles) | 1 | 0 | 0 | job réel (période par défaut 60 s) : VIP à 15 min (et non 30) et PREMIUM annulées `RESERVATION_EXPIRED`, échéance null, montants inchangés, stock rendu exactement (P1, P2, P3) ; `CONFIRMED`, `CANCELLED` par le client, `PENDING` récente et `PENDING` à 12 min intactes (stock P4 : 3 réservations conservées) ; compteur `orders_reservations_expired_total` +2 au moins ; ensuite confirmation → 409 `RESERVATION_EXPIRED` (message avec l'heure d'échéance), annulation → 409 `INVALID_ORDER_STATUS` ; stock jamais rendu deux fois |
 | CTT-18 verrou confirmation (dont 2 cas transverses CTT-18/19) | 4 | 4 | 0 | 0 | transaction externe tenant le verrou de ligne : la confirmation attend (≥ 2 s) puis aboutit ; deux confirmations derrière le verrou : 200 + 409 `INVALID_ORDER_STATUS` ; 6 transactions croisées (création, confirmation, annulation sur 2 produits, 8 tours) sans 500 ; compteur `orders_concurrent_modifications_total` inchangé sur toute la recette |
 | CTT-19 verrou annulation | 3 | 3 | 0 | 0 | annulation qui attend le verrou puis aboutit ; deux annulations derrière le verrou : 200 + 409, stock rendu une fois ; annulation et confirmation simultanées (8 tours, les deux entrelacements observés) : état final `CANCELLED`, stock exact |
-| Actuator | 4 | 4 | 0 | 0 | `health` 200 `UP` ; `info` : nom, version `0.0.1-SNAPSHOT`, date du build ; `prometheus` : `orders_reservations_expired_total`, `orders_reservation_expiry_pass_seconds`, `orders_concurrent_modifications_total` présentes, sans identifiant en étiquette ; `env` / `beans` / `metrics` non exposés (404) |
+| Actuator | 4 | 4 | 0 | 0 | `health` 200 `UP` ; `info` : nom, version `1.0.0`, date du build ; `prometheus` : `orders_reservations_expired_total`, `orders_reservation_expiry_pass_seconds`, `orders_concurrent_modifications_total` présentes, sans identifiant en étiquette ; `env` / `beans` / `metrics` non exposés (404) |
 | OpenAPI | 2 | 2 | 0 | 0 | `/v3/api-docs` : 5 routes, codes de succès et d'erreur documentés par route ; Swagger UI disponible en `dev` |
 | Nettoyage | 1 | 1 | 0 | 0 | stocks finaux = stocks initiaux (avec la fuite attendue de 1 unité du produit 1) |
 | **Total** | **183** | **182** | **0** | **1** | |
