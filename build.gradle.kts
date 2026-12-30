@@ -2,7 +2,7 @@ plugins {
     kotlin("jvm") version "2.5.0"
     kotlin("plugin.spring") version "2.5.0"
     kotlin("plugin.jpa") version "2.5.0"
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
     jacoco
@@ -22,7 +22,7 @@ repositories {
 }
 
 val springModulithVersion = "2.2.0"
-val springdocVersion = "3.3.0"
+val springdocVersion = "3.3.1"
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
